@@ -367,8 +367,12 @@ class Fitter:
     # search ----------------------------------------------------------------------
     def fit(self, name, target, span=1000.0, step=250.0, topk=30, log=None):
         g = self.g
-        U = unit_shape(name)
-        rots = SHAPES[name][1]
+        if name in SHAPES:
+            U, rots = unit_shape(name), SHAPES[name][1]
+        else:
+            import shapelib
+            r = shapelib.resolve(name)
+            U, rots = r["U"], r["rots"]
         per = perimeter(U)
         s_base = target / (per * 1.25)
         scales = [s_base * f for f in (0.8, 1.0, 1.25)]
