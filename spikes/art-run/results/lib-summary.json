@@ -1,0 +1,1782 @@
+[
+ {
+  "shape": "oval",
+  "family": "basics",
+  "tier": "T1",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.047010394114535906,
+  "med_ret8": 0.00840662223835251,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "square",
+  "family": "basics",
+  "tier": "T1",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 5,
+  "per_area": {
+   "portland": true,
+   "plano": true,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.049163962180147125,
+  "med_ret8": 0.009943898387943233,
+  "either": 5,
+  "qualifies": true
+ },
+ {
+  "shape": "rectangle",
+  "family": "basics",
+  "tier": "T1",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.04649423604073038,
+  "med_ret8": 0.03304026329588239,
+  "either": 5,
+  "qualifies": true
+ },
+ {
+  "shape": "triangle",
+  "family": "basics",
+  "tier": "T1",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.055565423553881596,
+  "med_ret8": 0.01805142950732015,
+  "either": 5,
+  "qualifies": true
+ },
+ {
+  "shape": "diamond",
+  "family": "basics",
+  "tier": "T1",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.04792166137723361,
+  "med_ret8": 0.017878909367743077,
+  "either": 5,
+  "qualifies": true
+ },
+ {
+  "shape": "star5",
+  "family": "basics",
+  "tier": "T1",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.05342508258815071,
+  "med_ret8": 0.03397632051392653,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "heart",
+  "family": "basics",
+  "tier": "T1",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.03975332642559302,
+  "med_ret8": 0.01034669507045002,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "arrow",
+  "family": "basics",
+  "tier": "T1",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.046048227550231295,
+  "med_ret8": 0.0018905781613544604,
+  "either": 5,
+  "qualifies": false
+ },
+ {
+  "shape": "x",
+  "family": "basics",
+  "tier": "T1",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.05965323964636889,
+  "med_ret8": 0.012765951065610494,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "lightning",
+  "family": "basics",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.05475920240871366,
+  "med_ret8": 0.016492951107278574,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "crescent",
+  "family": "basics",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.05550852942594825,
+  "med_ret8": 0.028814107679932748,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "infinity",
+  "family": "basics",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.04943228583081243,
+  "med_ret8": 0.013167365516064415,
+  "either": 5,
+  "qualifies": true
+ },
+ {
+  "shape": "figure8",
+  "family": "basics",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.06268418851335539,
+  "med_ret8": 0.009960419697354525,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "spiral",
+  "family": "basics",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 0,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.12339931381823191,
+  "med_ret8": 0.21237311013018428,
+  "either": 0,
+  "qualifies": false
+ },
+ {
+  "shape": "zigzag",
+  "family": "basics",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": true,
+   "boston": false
+  },
+  "med_f8": 0.04750821612890665,
+  "med_ret8": 0.012322471958360713,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "wave",
+  "family": "basics",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.062030155081627424,
+  "med_ret8": 0.010628999881426373,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_A",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.2554895819573972,
+  "holes_lost": false,
+  "areas": 1,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.05709521696586274,
+  "med_ret8": 0.25055522473146125,
+  "either": 3,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_B",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.09977253636997332,
+  "holes_lost": false,
+  "areas": 1,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.057504575401069694,
+  "med_ret8": 0.08721307445603274,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_C",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.05075879035542408,
+  "med_ret8": 0.0,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_D",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.06478596334581907,
+  "med_ret8": 0.0010211161753206919,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_E",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.0629027207812809,
+  "med_ret8": 0.02773623433574735,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_F",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.06257154339937125,
+  "med_ret8": 0.01970596797041252,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_G",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 1,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.06309571111113307,
+  "med_ret8": 0.0014701385724041347,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_H",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": true,
+   "boston": false
+  },
+  "med_f8": 0.054773661471873944,
+  "med_ret8": 0.03084734343735303,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_I",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.06253161539943193,
+  "med_ret8": 0.0007618149693174912,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_J",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.05002838319283627,
+  "med_ret8": 0.0,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_K",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": true,
+   "boston": false
+  },
+  "med_f8": 0.061545657694074385,
+  "med_ret8": 0.010295679620216285,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_L",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.06014939523960693,
+  "med_ret8": 0.017369587292984438,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_M",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 1,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.08940077774923465,
+  "med_ret8": 0.012357681066225685,
+  "either": 2,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_N",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 0,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.06688627280511929,
+  "med_ret8": 0.0144605490484878,
+  "either": 3,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_O",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.04954228988111727,
+  "med_ret8": 0.004210420322522963,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_P",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.1637212779140092,
+  "holes_lost": false,
+  "areas": 5,
+  "per_area": {
+   "portland": true,
+   "plano": true,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.04046202964870534,
+  "med_ret8": 0.15595838816649002,
+  "either": 5,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_Q",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.10781199092455235,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.059501385193276156,
+  "med_ret8": 0.0887163941774066,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_R",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.25664918754930777,
+  "holes_lost": false,
+  "areas": 0,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.077561734987073,
+  "med_ret8": 0.211296836053246,
+  "either": 3,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_S",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 0,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.07572444046885267,
+  "med_ret8": 0.013184220920476084,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_T",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.05719217935676099,
+  "med_ret8": 0.009090924023761774,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_U",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 1,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.08625325825961587,
+  "med_ret8": 0.04631873963899561,
+  "either": 2,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_V",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.061346710879084665,
+  "med_ret8": 0.015955160046483875,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_W",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 1,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.06106869763245742,
+  "med_ret8": 0.0334859630039653,
+  "either": 3,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_X",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.058822929846782814,
+  "med_ret8": 0.0206184842841776,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_Y",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.05433387011452768,
+  "med_ret8": 0.0,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_Z",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 1,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.06360035212877226,
+  "med_ret8": 0.039432938378902785,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_0",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.04954228988111727,
+  "med_ret8": 0.004210420322522963,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_1",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.05217733957147157,
+  "med_ret8": 0.0,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_2",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.05741734067602212,
+  "med_ret8": 0.011621046308098931,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_3",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.05847700051674741,
+  "med_ret8": 0.009790658143892747,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_4",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.1567741124012249,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.04465867473579559,
+  "med_ret8": 0.15749071548959087,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_5",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.06466890303325051,
+  "med_ret8": 0.022455706847676865,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "glyph_6",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.23413868143832897,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.053616175619294895,
+  "med_ret8": 0.17771670239886672,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_7",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.05133198021663046,
+  "med_ret8": 0.0036625816422401407,
+  "either": 5,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_8",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.05663691271502657,
+  "med_ret8": 0.002447992840698853,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "glyph_9",
+  "family": "letters and numbers",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.234138681438329,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.0633172593311917,
+  "med_ret8": 0.23708487137260925,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "word_RUN",
+  "family": "letters and numbers",
+  "tier": "T3",
+  "mode": "stroke",
+  "inherent": 0.43653138216910486,
+  "holes_lost": false,
+  "areas": 0,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.08219452184580658,
+  "med_ret8": 0.3462697336514906,
+  "either": 0,
+  "qualifies": false
+ },
+ {
+  "shape": "word_10K",
+  "family": "letters and numbers",
+  "tier": "T3",
+  "mode": "stroke",
+  "inherent": 0.38546443984322487,
+  "holes_lost": false,
+  "areas": 0,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.10750858881207383,
+  "med_ret8": 0.25943740094580187,
+  "either": 1,
+  "qualifies": false
+ },
+ {
+  "shape": "tree",
+  "family": "nature",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.048211590809082806,
+  "med_ret8": 0.012142993258898265,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "leaf",
+  "family": "nature",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.03890778142337327,
+  "med_ret8": 0.002899161322310875,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "flower",
+  "family": "nature",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 1,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.061116387145778585,
+  "med_ret8": 0.019234771960717944,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "lotus",
+  "family": "nature",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.042187827086920676,
+  "med_ret8": 0.012229835893874873,
+  "either": 5,
+  "qualifies": true
+ },
+ {
+  "shape": "paw",
+  "family": "nature",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.05756121682840967,
+  "med_ret8": 0.015159065737476038,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "fish",
+  "family": "nature",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.04588343632220148,
+  "med_ret8": 0.003381589520341322,
+  "either": 5,
+  "qualifies": false
+ },
+ {
+  "shape": "bird",
+  "family": "nature",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.0549950082128761,
+  "med_ret8": 0.011692431744390263,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "cat_head",
+  "family": "nature",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.052573908258163105,
+  "med_ret8": 0.013587314646419392,
+  "either": 5,
+  "qualifies": false
+ },
+ {
+  "shape": "dog_head",
+  "family": "nature",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.053502442599343114,
+  "med_ret8": 0.01677788363928701,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "butterfly",
+  "family": "nature",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.061342066085679305,
+  "med_ret8": 0.014509823821771236,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "bicycle",
+  "family": "sports and objects",
+  "tier": "T3",
+  "mode": "stroke",
+  "inherent": 0.1962453463192118,
+  "holes_lost": false,
+  "areas": 0,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.08437631289620875,
+  "med_ret8": 0.12938696008337072,
+  "either": 3,
+  "qualifies": false
+ },
+ {
+  "shape": "running_shoe",
+  "family": "sports and objects",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.05557271131076798,
+  "med_ret8": 0.013159673462703624,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "medal",
+  "family": "sports and objects",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.049634006283574665,
+  "med_ret8": 0.008002619721242825,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "trophy",
+  "family": "sports and objects",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.054294262313196937,
+  "med_ret8": 0.005352826028320195,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "dumbbell",
+  "family": "sports and objects",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.052732419431923014,
+  "med_ret8": 0.0027941560151879532,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "house",
+  "family": "sports and objects",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.04423191551995546,
+  "med_ret8": 0.013095443051454382,
+  "either": 5,
+  "qualifies": true
+ },
+ {
+  "shape": "key",
+  "family": "sports and objects",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.049183869737364515,
+  "med_ret8": 0.02905768259008342,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "anchor",
+  "family": "sports and objects",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.44601366876282805,
+  "holes_lost": false,
+  "areas": 0,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.10899709550007486,
+  "med_ret8": 0.30640867171249453,
+  "either": 0,
+  "qualifies": false
+ },
+ {
+  "shape": "lightbulb",
+  "family": "sports and objects",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.041273469997673846,
+  "med_ret8": 0.0,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "coffee_cup",
+  "family": "sports and objects",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.042699862069458,
+  "med_ret8": 0.007571909537298314,
+  "either": 5,
+  "qualifies": true
+ },
+ {
+  "shape": "ganesh",
+  "family": "cultural",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.04856898583953226,
+  "med_ret8": 0.0010194750783001406,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "diya",
+  "family": "cultural",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.049712661963613604,
+  "med_ret8": 0.007646868880185254,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "khanda",
+  "family": "cultural",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.04834890385342878,
+  "med_ret8": 0.00743694542721804,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "star_of_david",
+  "family": "cultural",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.053315181381195426,
+  "med_ret8": 0.012783129697996063,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "star_crescent",
+  "family": "cultural",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.06765434091622685,
+  "med_ret8": 0.015756957126486826,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "yin_yang",
+  "family": "cultural",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.24991300917229547,
+  "holes_lost": false,
+  "areas": 1,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": true,
+   "boston": false
+  },
+  "med_f8": 0.11014760225349798,
+  "med_ret8": 0.26174391062917723,
+  "either": 1,
+  "qualifies": false
+ },
+ {
+  "shape": "dharma_wheel",
+  "family": "cultural",
+  "tier": "T3",
+  "mode": "stroke",
+  "inherent": 0.2127615252608814,
+  "holes_lost": false,
+  "areas": 0,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.10890691783811801,
+  "med_ret8": 0.17671509695451132,
+  "either": 1,
+  "qualifies": false
+ },
+ {
+  "shape": "hamsa",
+  "family": "cultural",
+  "tier": "T3",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.06348461873430747,
+  "med_ret8": 0.09552092802644269,
+  "either": 3,
+  "qualifies": false
+ },
+ {
+  "shape": "peace",
+  "family": "cultural",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.21333796363558016,
+  "holes_lost": false,
+  "areas": 0,
+  "per_area": {
+   "portland": false,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.12177073997200966,
+  "med_ret8": 0.1569691553918805,
+  "either": 2,
+  "qualifies": false
+ },
+ {
+  "shape": "celtic_ring_cross",
+  "family": "cultural",
+  "tier": "T2",
+  "mode": "stroke",
+  "inherent": 0.23390638991737403,
+  "holes_lost": false,
+  "areas": 1,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": false,
+   "boston": false
+  },
+  "med_f8": 0.08839053323779848,
+  "med_ret8": 0.19652165944418665,
+  "either": 2,
+  "qualifies": false
+ },
+ {
+  "shape": "loop",
+  "family": "basics",
+  "tier": "T1",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.05692205837618522,
+  "med_ret8": 0.000925882037500131,
+  "either": 5,
+  "qualifies": true
+ },
+ {
+  "shape": "plus",
+  "family": "basics",
+  "tier": "T1",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.043288213298464745,
+  "med_ret8": 0.016673316680361133,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "cross",
+  "family": "basics",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 4,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": true,
+   "boston": true
+  },
+  "med_f8": 0.04692562368617142,
+  "med_ret8": 0.009711487034698327,
+  "either": 4,
+  "qualifies": true
+ },
+ {
+  "shape": "om",
+  "family": "cultural",
+  "tier": "T2",
+  "mode": "outline",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 2,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": false,
+   "centralpark": true,
+   "boston": false
+  },
+  "med_f8": 0.05986918224373341,
+  "med_ret8": 0.010827869104178942,
+  "either": 4,
+  "qualifies": false
+ },
+ {
+  "shape": "trishul",
+  "family": "cultural",
+  "tier": "T2",
+  "mode": "closed",
+  "inherent": 0.0,
+  "holes_lost": false,
+  "areas": 3,
+  "per_area": {
+   "portland": true,
+   "plano": false,
+   "sf": true,
+   "centralpark": false,
+   "boston": true
+  },
+  "med_f8": 0.07988797575706034,
+  "med_ret8": 0.016641887317132117,
+  "either": 3,
+  "qualifies": true
+ }
+]

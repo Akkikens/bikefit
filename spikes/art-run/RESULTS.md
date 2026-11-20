@@ -2,7 +2,7 @@
 
 Question: can a shape (loop, plus, cross, Om, trishul) be fitted onto a real street and path network so that it stays recognisable and runnable, in typical US neighbourhoods, at 5 km and 8 km?
 
-Verdict: **NO-GO** for the Art run shape feature as pre-registered in [GO_NO_GO.md](GO_NO_GO.md). Loop and plus are the shapes that decide the scope-down, and plus reached only 3 of 5 areas. Details, caveats and a post-hoc recommendation follow.
+Verdict: **NO-GO** for the Art run shape feature as pre-registered in [GO_NO_GO.md](GO_NO_GO.md). A later scope change tested a library of 89 shapes under a tiered rule ([GO_NO_GO_TIERED.md](GO_NO_GO_TIERED.md)); that is covered in "Shape library extension" below and does not change the verdict: T1 and T2 both miss the 75% bar. Loop and plus are the shapes that decide the scope-down, and plus reached only 3 of 5 areas. Details, caveats and a post-hoc recommendation follow.
 
 ## What was built
 
@@ -178,6 +178,162 @@ The fitter ranks candidates with a quick 90-point discrete Frechet. Reviewing th
 - Overpass was unreliable during the spike (502, 504, 429), hence the tiled fetch. A shipped app cannot depend on it.
 - Sample size of images: all 25 shape and area panels were viewed. Visual ratings are one person's judgement (mine), not a user study.
 
+## Shape library extension (89 shapes, tiered rule)
+
+Scope change after the first spike: test a much larger library so the feature could serve the whole running community. The tiered criteria were committed before the run ([GO_NO_GO_TIERED.md](GO_NO_GO_TIERED.md)).
+
+### What was added
+
+- `shapelib.py`: 84 new shapes as data (strokes or closed outlines in a unit box, with family, tier and path mode), plus the 5 original shapes reused from the first run without refitting (loop, plus, cross, Om, trishul). 89 in total.
+- Families: basics 19, letters and numbers 38 (A to Z, 0 to 9, words RUN and 10K), nature and animals 10, sports and objects 10, cultural and religious symbols 12 (Om, trishul, Ganesh, diya, Khanda, Star of David, star and crescent, yin yang, Dharma wheel, Hamsa, peace sign, Celtic-style ring cross without knotwork). The lotus is counted under nature. Latin cross is in basics.
+- **Excluded on purpose: the swastika (sacred in Hinduism and Buddhism but widely misread, a review and community risk) and any hate symbol. The whole cultural and religious set is simple geometry, my own approximation, and needs a cultural review before anything ships.**
+- Path modes: closed outline (no retrace); outline (centre-line thickened to one closed ring, holes lost); stroke (centre-line strokes joined into ONE continuous closed walk: separate parts linked by straight connectors, then a minimal Euler tour doubles edges). The doubled share is the shape's inherent retrace. Auto rule for authored strokes: stroke mode if inherent retrace is at most 25% or the glyph has a hole, otherwise a thick silhouette. 20 shapes ended up as stroke, 28 as thick outline, 36 as closed outlines, plus the originals.
+- Cell pass: length within 10%, dense Frechet at most 0.08, route retraced share at most 25% (new hard limit), no motorway or trunk. A shape counts in an area only if both 5 km and 8 km pass. Same fitter, same five areas, same search space as the first spike. Shape sizes are normalised by the larger bounding box side (the original five by height).
+
+### Tier verdicts (pre-registered rule)
+
+| Tier | Shapes | Qualifying (T1 needs 4 of 5 areas, T2 needs 3 of 5) | Share | Tier verdict |
+|---|---|---|---|---|
+| T1 simple | 11 | 6 (square 5; heart, rectangle, diamond, triangle, loop 4) | 55% | NO-GO (needs 75%) |
+| T2 medium | 61 | 33 | 54% | NO-GO (needs 75%) |
+| T3 complex | 17 | report only | n/a | see below |
+
+By family, qualifying shapes: basics T1 6 of 11, basics T2 5 of 8, letters and numbers 17 of 36 (letters 10 of 26, digits 7 of 10), nature T2 3 of 3, sports and objects T2 4 of 6, cultural T2 4 of 8.
+
+**Where it works is a property of the place, not just the shape.** Library cells passing at both distances, out of 89 shapes: Portland 72, San Francisco 61, Boston 61, Central Park 40, **Plano 2**. Cul-de-sac suburbs again fail almost everything. This is the strongest finding: availability of a shape depends on the user's streets, so any picker must be area-aware.
+
+### Visual downgrade, applied
+
+Contact sheets per tier are in `out/` (best and worst area per shape at 8 km). My rating (R recognisable in the best area and at least borderline in the worst, B recognisable only in the best area, N not recognisable even in the best area). I reviewed T1 fully, the first four T2 sheets (every shape with 3 or more areas, plus a few with 2) and the first T3 sheet. Shapes on sheets I did not open (the T2 shapes that pass in 2 or fewer areas, and the last T3 sheet) are shown as n/a and do not qualify numerically anyway.
+
+- Numerically qualifying and visually R, the **launch-ready candidates (22)**: loop, square, rectangle, triangle, heart (T1); cross, crescent, infinity, figure eight, tree, leaf, house, lightbulb, and glyphs D, E, F, L, O, P, 0, 7, 8 (T2).
+- Qualifying but not launch-ready (17): diamond, lightning, key, coffee cup, diya, Star of David, trishul, glyphs J, Q, T, Y, 1, 2, 3, 6 are only borderline in the best area (B); lotus and star and crescent look like blobs (N).
+- Om does not qualify (2 of 5) and is not recognisable even in its best area. Letters are the weak spot: only 10 of 26 qualify numerically and only 6 are launch-ready (D, E, F, L, O, P), so a feature to "run your initials" would work for few people.
+- The numeric 0.08 bar is generous (as in the first spike). Many passing cells look like a staircase approximation of the shape.
+
+### T3 (report only) and recommendation
+
+Areas passing at both distances: fish 4, Khanda 4, medal 4, cat head 4, trophy 4, bird 4, running shoe 4, paw 4, Ganesh 3, dog head 3, butterfly 2, Hamsa 2, flower 1, and **0 for RUN, bicycle, 10K and Dharma wheel**. T3 shapes are solid silhouettes, which survive the street grid best, but they read as blobs rather than as a bird or cat, and are only borderline by eye.
+
+- Ship as showpieces if anything: running shoe, medal, trophy, paw print (silhouettes related to running, recognisable enough in good areas). Fish and bird are candidates after artwork improves.
+- Cut: words (RUN, 10K: retrace over 25% and zero areas), bicycle, Dharma wheel (thin multi-stroke needing retrace beyond the limit), Ganesh (blob, and sacred imagery drawn as an outline on a map is a review risk), Hamsa, flower, butterfly, dog and cat head, Khanda (Khanda is a sacred Sikh symbol; drawn as a map outline it also needs a community review and I would not ship it without one).
+
+### Launch shape set recommendation (post-hoc, still gated by the NO-GO verdict)
+
+If the feature goes ahead later, launch only with: the 5 T1 launch-ready shapes (loop, square, rectangle, triangle, heart), plus crescent, infinity, figure eight, tree, leaf, house, lightbulb, cross, a handful of T3 silhouettes (running shoe, medal, trophy, paw print) and the digits 0, 7, 8 and letters D, E, F, L, O, P. Treat cross as a religious symbol pending review, along with every other cultural item. Do not offer initials, words or distances (10K) as a feature.
+
+### What a user facing shape picker could look like
+
+- Categories as chips: Basics, Letters and numbers, Nature, Sports, Symbols (the Symbols chip hidden until cultural review is done).
+- Search box over shape names.
+- **Fits near you** badge: the app runs a quick on-device fit check for the planned distance at the user's usual start point and shows only shapes whose fit score is good, greyed out with an explanation otherwise. In cul-de-sac suburbs most of the list would be greyed out, which is honest.
+- A preview of the fitted route on the map before the run, with its length, and the option to rotate or slide the shape.
+- Distance comes from the plan session, not the picker.
+
+### Per-shape table (all 89 shapes)
+
+Columns: family, tier, path mode, inherent retrace of the ideal walk, pass at both distances per area (y), area count, median dense Frechet and median route retrace at 8 km, whether the shape qualifies under its tier, and visual rating. Areas: Po Portland, Pl Plano, SF San Francisco, CP Central Park, Bo Boston.
+
+| Shape | Family | Tier | Mode | Inherent retrace | Po | Pl | SF | CP | Bo | Areas (both km) | Median Frechet 8 km | Median retraced 8 km | Qualifies | Visual |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| arrow | basics | T1 | closed | 0% | y | - | y | - | y | 3/5 | 0.046 | 0% | no | B |
+| diamond | basics | T1 | closed | 0% | y | - | y | y | y | 4/5 | 0.048 | 2% | yes | B |
+| heart | basics | T1 | closed | 0% | y | - | y | y | y | 4/5 | 0.040 | 1% | yes | R |
+| loop | basics | T1 | closed | 0% | y | - | y | y | y | 4/5 | 0.057 | 0% | yes | R |
+| oval | basics | T1 | closed | 0% | y | - | y | - | y | 3/5 | 0.047 | 1% | no | R |
+| plus | basics | T1 | closed | 0% | y | - | y | - | y | 3/5 | 0.043 | 2% | no | R |
+| rectangle | basics | T1 | closed | 0% | y | - | y | y | y | 4/5 | 0.046 | 3% | yes | R |
+| square | basics | T1 | closed | 0% | y | y | y | y | y | 5/5 | 0.049 | 1% | yes | R |
+| star5 | basics | T1 | closed | 0% | y | - | y | - | y | 3/5 | 0.053 | 3% | no | B |
+| triangle | basics | T1 | closed | 0% | y | - | y | y | y | 4/5 | 0.056 | 2% | yes | R |
+| x | basics | T1 | outline | 0% | y | - | y | - | - | 2/5 | 0.060 | 1% | no | B |
+| crescent | basics | T2 | closed | 0% | y | - | y | - | y | 3/5 | 0.056 | 3% | yes | R |
+| cross | basics | T2 | closed | 0% | y | - | y | y | y | 4/5 | 0.047 | 1% | yes | R |
+| figure8 | basics | T2 | closed | 0% | y | - | y | - | y | 3/5 | 0.063 | 1% | yes | R |
+| infinity | basics | T2 | closed | 0% | y | - | y | - | y | 3/5 | 0.049 | 1% | yes | R |
+| lightning | basics | T2 | closed | 0% | y | - | y | - | y | 3/5 | 0.055 | 2% | yes | B |
+| spiral | basics | T2 | outline | 0% | - | - | - | - | - | 0/5 | 0.123 | 21% | no | n/a |
+| wave | basics | T2 | outline | 0% | y | - | y | - | - | 2/5 | 0.062 | 1% | no | n/a |
+| zigzag | basics | T2 | outline | 0% | y | - | - | y | - | 2/5 | 0.048 | 1% | no | B |
+| celtic_ring_cross | cultural | T2 | stroke | 23% | y | - | - | - | - | 1/5 | 0.088 | 20% | no | n/a |
+| diya | cultural | T2 | closed | 0% | y | - | y | y | y | 4/5 | 0.050 | 1% | yes | B |
+| om | cultural | T2 | outline | 0% | y | - | - | y | - | 2/5 | 0.060 | 1% | no | N |
+| peace | cultural | T2 | stroke | 21% | - | - | - | - | - | 0/5 | 0.122 | 16% | no | n/a |
+| star_crescent | cultural | T2 | closed | 0% | y | - | - | y | y | 3/5 | 0.068 | 2% | yes | N |
+| star_of_david | cultural | T2 | closed | 0% | y | - | y | y | y | 4/5 | 0.053 | 1% | yes | B |
+| trishul | cultural | T2 | closed | 0% | y | - | y | - | y | 3/5 | 0.080 | 2% | yes | B |
+| yin_yang | cultural | T2 | stroke | 25% | - | - | - | y | - | 1/5 | 0.110 | 26% | no | n/a |
+| glyph_0 | letters and numbers | T2 | stroke | 0% | y | - | y | y | y | 4/5 | 0.050 | 0% | yes | R |
+| glyph_1 | letters and numbers | T2 | outline | 0% | y | - | y | y | y | 4/5 | 0.052 | 0% | yes | B |
+| glyph_2 | letters and numbers | T2 | outline | 0% | y | - | y | y | y | 4/5 | 0.057 | 1% | yes | B |
+| glyph_3 | letters and numbers | T2 | outline | 0% | y | - | y | - | y | 3/5 | 0.058 | 1% | yes | B |
+| glyph_4 | letters and numbers | T2 | stroke | 16% | - | - | y | - | y | 2/5 | 0.045 | 16% | no | N |
+| glyph_5 | letters and numbers | T2 | outline | 0% | - | - | y | - | y | 2/5 | 0.065 | 2% | no | n/a |
+| glyph_6 | letters and numbers | T2 | stroke | 23% | y | - | y | - | y | 3/5 | 0.054 | 18% | yes | B |
+| glyph_7 | letters and numbers | T2 | outline | 0% | y | - | y | y | y | 4/5 | 0.051 | 0% | yes | R |
+| glyph_8 | letters and numbers | T2 | stroke | 0% | y | - | y | y | y | 4/5 | 0.057 | 0% | yes | R |
+| glyph_9 | letters and numbers | T2 | stroke | 23% | y | - | y | - | - | 2/5 | 0.063 | 24% | no | n/a |
+| glyph_A | letters and numbers | T2 | stroke | 26% | - | - | - | - | y | 1/5 | 0.057 | 25% | no | n/a |
+| glyph_B | letters and numbers | T2 | stroke | 10% | - | - | y | - | - | 1/5 | 0.058 | 9% | no | n/a |
+| glyph_C | letters and numbers | T2 | outline | 0% | y | - | - | - | y | 2/5 | 0.051 | 0% | no | B |
+| glyph_D | letters and numbers | T2 | stroke | 0% | y | - | y | y | y | 4/5 | 0.065 | 0% | yes | R |
+| glyph_E | letters and numbers | T2 | outline | 0% | y | - | y | y | y | 4/5 | 0.063 | 3% | yes | R |
+| glyph_F | letters and numbers | T2 | outline | 0% | y | - | y | y | y | 4/5 | 0.063 | 2% | yes | R |
+| glyph_G | letters and numbers | T2 | outline | 0% | - | - | - | - | y | 1/5 | 0.063 | 0% | no | n/a |
+| glyph_H | letters and numbers | T2 | outline | 0% | y | - | - | y | - | 2/5 | 0.055 | 3% | no | B |
+| glyph_I | letters and numbers | T2 | outline | 0% | y | - | - | - | y | 2/5 | 0.063 | 0% | no | n/a |
+| glyph_J | letters and numbers | T2 | outline | 0% | y | - | y | - | y | 3/5 | 0.050 | 0% | yes | B |
+| glyph_K | letters and numbers | T2 | outline | 0% | y | - | - | y | - | 2/5 | 0.062 | 1% | no | n/a |
+| glyph_L | letters and numbers | T2 | outline | 0% | y | - | y | - | y | 3/5 | 0.060 | 2% | yes | R |
+| glyph_M | letters and numbers | T2 | outline | 0% | y | - | - | - | - | 1/5 | 0.089 | 1% | no | n/a |
+| glyph_N | letters and numbers | T2 | outline | 0% | - | - | - | - | - | 0/5 | 0.067 | 1% | no | n/a |
+| glyph_O | letters and numbers | T2 | stroke | 0% | y | - | y | y | y | 4/5 | 0.050 | 0% | yes | R |
+| glyph_P | letters and numbers | T2 | stroke | 16% | y | y | y | y | y | 5/5 | 0.040 | 16% | yes | R |
+| glyph_Q | letters and numbers | T2 | stroke | 11% | y | - | y | - | y | 3/5 | 0.060 | 9% | yes | B |
+| glyph_R | letters and numbers | T2 | stroke | 26% | - | - | - | - | - | 0/5 | 0.078 | 21% | no | n/a |
+| glyph_S | letters and numbers | T2 | outline | 0% | - | - | - | - | - | 0/5 | 0.076 | 1% | no | n/a |
+| glyph_T | letters and numbers | T2 | outline | 0% | y | - | y | - | y | 3/5 | 0.057 | 1% | yes | B |
+| glyph_U | letters and numbers | T2 | outline | 0% | y | - | - | - | - | 1/5 | 0.086 | 5% | no | n/a |
+| glyph_V | letters and numbers | T2 | outline | 0% | y | - | y | - | - | 2/5 | 0.061 | 2% | no | n/a |
+| glyph_W | letters and numbers | T2 | outline | 0% | y | - | - | - | - | 1/5 | 0.061 | 3% | no | n/a |
+| glyph_X | letters and numbers | T2 | outline | 0% | y | - | - | - | y | 2/5 | 0.059 | 2% | no | B |
+| glyph_Y | letters and numbers | T2 | outline | 0% | y | - | y | y | y | 4/5 | 0.054 | 0% | yes | B |
+| glyph_Z | letters and numbers | T2 | outline | 0% | y | - | - | - | - | 1/5 | 0.064 | 4% | no | n/a |
+| leaf | nature | T2 | closed | 0% | y | - | y | y | y | 4/5 | 0.039 | 0% | yes | R |
+| lotus | nature | T2 | closed | 0% | y | - | y | y | y | 4/5 | 0.042 | 1% | yes | N |
+| tree | nature | T2 | closed | 0% | y | - | y | - | y | 3/5 | 0.048 | 1% | yes | R |
+| anchor | sports and objects | T2 | stroke | 45% | - | - | - | - | - | 0/5 | 0.109 | 31% | no | n/a |
+| coffee_cup | sports and objects | T2 | closed | 0% | y | - | y | y | y | 4/5 | 0.043 | 1% | yes | B |
+| dumbbell | sports and objects | T2 | closed | 0% | y | - | y | - | - | 2/5 | 0.053 | 0% | no | B |
+| house | sports and objects | T2 | closed | 0% | y | - | y | y | y | 4/5 | 0.044 | 1% | yes | R |
+| key | sports and objects | T2 | closed | 0% | y | - | y | - | y | 3/5 | 0.049 | 3% | yes | B |
+| lightbulb | sports and objects | T2 | closed | 0% | y | - | y | y | y | 4/5 | 0.041 | 0% | yes | R |
+| dharma_wheel | cultural | T3 | stroke | 21% | - | - | - | - | - | 0/5 | 0.109 | 18% | report | n/a |
+| ganesh | cultural | T3 | closed | 0% | y | - | - | y | y | 3/5 | 0.049 | 0% | report | N |
+| hamsa | cultural | T3 | closed | 0% | y | - | y | - | - | 2/5 | 0.063 | 10% | report | n/a |
+| khanda | cultural | T3 | closed | 0% | y | - | y | y | y | 4/5 | 0.048 | 1% | report | B |
+| word_10K | letters and numbers | T3 | stroke | 39% | - | - | - | - | - | 0/5 | 0.108 | 26% | report | n/a |
+| word_RUN | letters and numbers | T3 | stroke | 44% | - | - | - | - | - | 0/5 | 0.082 | 35% | report | n/a |
+| bird | nature | T3 | closed | 0% | y | - | y | y | y | 4/5 | 0.055 | 1% | report | B |
+| butterfly | nature | T3 | closed | 0% | y | - | - | - | y | 2/5 | 0.061 | 1% | report | n/a |
+| cat_head | nature | T3 | closed | 0% | y | - | y | y | y | 4/5 | 0.053 | 1% | report | B |
+| dog_head | nature | T3 | closed | 0% | y | - | y | - | y | 3/5 | 0.054 | 2% | report | B |
+| fish | nature | T3 | closed | 0% | y | - | y | y | y | 4/5 | 0.046 | 0% | report | B |
+| flower | nature | T3 | closed | 0% | - | - | y | - | - | 1/5 | 0.061 | 2% | report | n/a |
+| paw | nature | T3 | closed | 0% | y | - | y | y | y | 4/5 | 0.058 | 2% | report | B |
+| bicycle | sports and objects | T3 | stroke | 20% | - | - | - | - | - | 0/5 | 0.084 | 13% | report | n/a |
+| medal | sports and objects | T3 | closed | 0% | y | - | y | y | y | 4/5 | 0.050 | 1% | report | B |
+| running_shoe | sports and objects | T3 | closed | 0% | y | - | y | y | y | 4/5 | 0.056 | 1% | report | B |
+| trophy | sports and objects | T3 | closed | 0% | y | - | y | y | y | 4/5 | 0.054 | 1% | report | B |
+
+### Library caveats
+
+- The shapes are my own simple approximations, drawn quickly, not artwork. Better artwork could change the rating of specific shapes either way.
+- The visual ratings are one reviewer's judgement from contact sheets, not a user study.
+- Thick-outline silhouettes lose holes, so the auto rule keeps glyphs with holes (O, D, 0, 8 and similar) as strokes. The mode chosen for each shape is in the table.
+- Pass rate is dominated by the area. Five areas and one centre point each is a small sample.
+- Library results use the same fitter. The coarse candidate ranking is used for selection and the dense Frechet for reporting, as in the corrected first spike.
+
 ## Production notes
 
 **Routing engine.** MKDirections per segment would be infeasible for the search. One fit here routes about 35 legs per candidate, with 30 candidates and up to 4 scale iterations each, so up to about 4,000 leg routes per fit. Apple documents only that [MapKit requests are rate limited](https://developer.apple.com/documentation/mapkit/mkerror/code/loadingthrottled) (the page itself would not load for me) and a [forum answer](https://developer.apple.com/forums/thread/786947) describes limits as "at user speed" with no numbers. So candidate search needs an on-device graph. MKDirections could at most route the legs of the one chosen placement (about 35 requests) and would not honour the shape-guided cost, so it would not follow the shape.
@@ -192,6 +348,8 @@ The fitter ranks candidates with a quick 90-point discrete Frechet. Reviewing th
 
 ## Recommendation (post-hoc, outside the pre-registered rule)
 
+The library run strengthens, not weakens, the first conclusion: a shape feature is a per-area capability, so it needs an on-device fit check and a curated shape set, not a big library. Details in the library section above.
+
 - **Do not build the Art run shape feature for 1.2.** The pre-registered verdict is NO-GO, and the visual check agrees. The biggest product risk is not Om or trishul but that suburbs (Plano) failed every shape, and the Watch cannot follow a route in the stock Workout app.
 - If there is appetite for something cheap in 1.2 (label this clearly as post-hoc): an **optional "loop of the planned distance" on easy days**, shown as a map preview, with no shape theme, preferring quiet streets and paths. The loop was the most robust shape (numeric pass in 4 of 5 areas, 5 of 5 at either distance), it is useful as plain route suggestion, and it needs the on-device graph but not art fidelity. It would be iPhone only, with route sharing via the existing Health to Strava path, and it would not work well in cul-de-sac suburbs.
 - Keep plus and cross as a possible later experiment limited to regular-grid cities (Portland scored well, San Francisco and Boston were borderline). Gate by an up-front fit check: show only when a candidate fit scores well (Frechet at most 0.05 and recognisable), otherwise hide the option.
@@ -200,8 +358,8 @@ The fitter ranks candidates with a quick 90-point discrete Frechet. Reviewing th
 ## Files
 
 - `GO_NO_GO.md` criteria, committed before the first result.
-- `fetch.py`, `artrun.py`, `run.py`, `recompute.py` code. `.venv/` and `.cache/` are gitignored.
+- `fetch.py`, `artrun.py`, `run.py`, `recompute.py`, `shapelib.py`, `run_lib.py`, `lib_report.py` code. `.venv/` and `.cache/` are gitignored.
 - `results/*.json` per-area results (with coordinates), `results/summary.json`, `results/table.md`, `results/visual_ratings.json`.
-- `out/*.png` the 25 renders.
+- `out/*.png` the 25 renders for the first five shapes, `out/library-shapes.png` (all 89 shape outlines) and `out/sheet-T*-*.png` contact sheets per tier. `results/lib-*.json`, `lib-summary.json`, `lib-table.md`, `lib_visual.json` library results.
 
-To reproduce: create a venv, install numpy scipy shapely networkx matplotlib, then `python fetch.py`, `python run.py`, `python recompute.py`.
+To reproduce: create a venv, install numpy scipy shapely networkx matplotlib, then `python fetch.py`, `python run.py`, `python recompute.py`, `python run_lib.py`, `python lib_report.py`.
