@@ -2,9 +2,9 @@
  {
   "route_len_m": 5149.904225467675,
   "len_err": 0.029980845093535047,
-  "frechet_norm": 0.03746995139871281,
-  "hausdorff_norm": 0.041445611791857614,
-  "frechet_m": 68.65000495568158,
+  "frechet_norm": 0.04148420985767605,
+  "hausdorff_norm": 0.0403658445651505,
+  "frechet_m": 76.00466790063219,
   "shape_diag_m": 1832.134881232856,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -26,14 +26,15 @@
   "runnable": true,
   "runtime_s": 0.7340061664581299,
   "nodes": 24226,
-  "edges": 29330
+  "edges": 29330,
+  "frechet_coarse_norm": 0.04148420985767605
  },
  {
   "route_len_m": 8394.458509763177,
   "len_err": 0.049307313720397206,
-  "frechet_norm": 0.027617642869141035,
-  "hausdorff_norm": 0.03575890819295677,
-  "frechet_m": 79.58096975408155,
+  "frechet_norm": 0.03549132655390401,
+  "hausdorff_norm": 0.03507670569813349,
+  "frechet_m": 102.26919793268773,
   "shape_diag_m": 2881.5264985196286,
   "retraced_share": 0.000925882037500131,
   "retraced_edges": 1,
@@ -55,14 +56,15 @@
   "runnable": true,
   "runtime_s": 1.089590072631836,
   "nodes": 24226,
-  "edges": 29330
+  "edges": 29330,
+  "frechet_coarse_norm": 0.03549132655390401
  },
  {
   "route_len_m": 4799.041806504366,
   "len_err": -0.040191638699126786,
-  "frechet_norm": 0.035181071306275846,
-  "hausdorff_norm": 0.03491077968567303,
-  "frechet_m": 55.85949407496058,
+  "frechet_norm": 0.03888619273772099,
+  "hausdorff_norm": 0.03853571010221222,
+  "frechet_m": 61.74237941534813,
   "shape_diag_m": 1587.7712645150737,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -84,14 +86,15 @@
   "runnable": true,
   "runtime_s": 0.9945909976959229,
   "nodes": 24226,
-  "edges": 29330
+  "edges": 29330,
+  "frechet_coarse_norm": 0.03888619273772099
  },
  {
   "route_len_m": 8120.007611464658,
   "len_err": 0.015000951433082221,
-  "frechet_norm": 0.04097832258182133,
-  "hausdorff_norm": 0.04048847964680087,
-  "frechet_m": 107.56547637935127,
+  "frechet_norm": 0.040570400168173947,
+  "hausdorff_norm": 0.04049597174796804,
+  "frechet_m": 106.49470612851476,
   "shape_diag_m": 2624.9360540460266,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -113,14 +116,15 @@
   "runnable": true,
   "runtime_s": 1.3911588191986084,
   "nodes": 24226,
-  "edges": 29330
+  "edges": 29330,
+  "frechet_coarse_norm": 0.040570400168173947
  },
  {
   "route_len_m": 4713.542099229662,
   "len_err": -0.057291580154067545,
-  "frechet_norm": 0.04991850969347169,
-  "hausdorff_norm": 0.04991850969347169,
-  "frechet_m": 84.98561478666386,
+  "frechet_norm": 0.04993943076666237,
+  "hausdorff_norm": 0.04993943076666237,
+  "frechet_m": 85.02123264220532,
   "shape_diag_m": 1702.487019514892,
   "retraced_share": 0.008267550936912242,
   "retraced_edges": 1,
@@ -142,14 +146,15 @@
   "runnable": true,
   "runtime_s": 0.9351239204406738,
   "nodes": 24226,
-  "edges": 29330
+  "edges": 29330,
+  "frechet_coarse_norm": 0.04993943076666237
  },
  {
   "route_len_m": 7776.622938035095,
   "len_err": -0.02792213274561306,
-  "frechet_norm": 0.040696875764563864,
-  "hausdorff_norm": 0.04349564532827627,
-  "frechet_m": 105.37065592784438,
+  "frechet_norm": 0.04339572885849366,
+  "hausdorff_norm": 0.04294267791221969,
+  "frechet_m": 112.35841396621188,
   "shape_diag_m": 2589.158355482269,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -171,14 +176,15 @@
   "runnable": true,
   "runtime_s": 1.0933618545532227,
   "nodes": 24226,
-  "edges": 29330
+  "edges": 29330,
+  "frechet_coarse_norm": 0.04339572885849366
  },
  {
   "route_len_m": 5132.17036126277,
   "len_err": 0.02643407225255401,
-  "frechet_norm": 0.07389728854925216,
-  "hausdorff_norm": 0.058499555092541754,
-  "frechet_m": 88.8713547496189,
+  "frechet_norm": 0.07988946794997989,
+  "hausdorff_norm": 0.06150982562902123,
+  "frechet_m": 96.0777504334132,
   "shape_diag_m": 1202.6334997445354,
   "retraced_share": 0.03064701778228691,
   "retraced_edges": 4,
@@ -200,14 +206,15 @@
   "runnable": true,
   "runtime_s": 1.0809929370880127,
   "nodes": 24226,
-  "edges": 29330
+  "edges": 29330,
+  "frechet_coarse_norm": 0.07988946794997989
  },
  {
   "route_len_m": 7709.512285534792,
   "len_err": -0.03631096430815106,
-  "frechet_norm": 0.05177584925091904,
-  "hausdorff_norm": 0.04947345553526765,
-  "frechet_m": 84.1700813741726,
+  "frechet_norm": 0.05637203128839247,
+  "hausdorff_norm": 0.05011764304194133,
+  "frechet_m": 91.64192436084812,
   "shape_diag_m": 1625.6629797854748,
   "retraced_share": 0.010827869104178942,
   "retraced_edges": 2,
@@ -229,14 +236,15 @@
   "runnable": true,
   "runtime_s": 1.2567331790924072,
   "nodes": 24226,
-  "edges": 29330
+  "edges": 29330,
+  "frechet_coarse_norm": 0.05637203128839247
  },
  {
   "route_len_m": 5040.603080782028,
   "len_err": 0.00812061615640558,
-  "frechet_norm": 0.046941075108190976,
-  "hausdorff_norm": 0.04542270899179381,
-  "frechet_m": 64.6350222727132,
+  "frechet_norm": 0.04595619008654676,
+  "hausdorff_norm": 0.04674195120300311,
+  "frechet_m": 63.278895146026926,
   "shape_diag_m": 1376.9395380003712,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -258,14 +266,15 @@
   "runnable": true,
   "runtime_s": 1.0592987537384033,
   "nodes": 24226,
-  "edges": 29330
+  "edges": 29330,
+  "frechet_coarse_norm": 0.04595619008654676
  },
  {
   "route_len_m": 7659.82501898167,
   "len_err": -0.042521872627291235,
-  "frechet_norm": 0.043694143484788096,
-  "hausdorff_norm": 0.04299341038363011,
-  "frechet_m": 81.98383273585355,
+  "frechet_norm": 0.04251004650881933,
+  "hausdorff_norm": 0.04278471883569013,
+  "frechet_m": 79.76209772336499,
   "shape_diag_m": 1876.3117021482715,
   "retraced_share": 0.016641887317132117,
   "retraced_edges": 1,
@@ -287,14 +296,15 @@
   "runnable": true,
   "runtime_s": 1.201801061630249,
   "nodes": 24226,
-  "edges": 29330
+  "edges": 29330,
+  "frechet_coarse_norm": 0.04251004650881933
  },
  {
   "route_len_m": 4676.398730770496,
   "len_err": -0.06472025384590085,
-  "frechet_norm": 0.09989204119132897,
-  "hausdorff_norm": 0.10767704733658075,
-  "frechet_m": 142.36659123980962,
+  "frechet_norm": 0.10702678155863657,
+  "hausdorff_norm": 0.10608796388115145,
+  "frechet_m": 152.5350556475909,
   "shape_diag_m": 1425.2045462473502,
   "retraced_share": 0.018912205154595532,
   "retraced_edges": 1,
@@ -316,14 +326,15 @@
   "runnable": false,
   "runtime_s": 1.852707862854004,
   "nodes": 31153,
-  "edges": 35830
+  "edges": 35830,
+  "frechet_coarse_norm": 0.09989204119132897
  },
  {
   "route_len_m": 7790.486753980825,
   "len_err": -0.026189155752396887,
-  "frechet_norm": 0.07711836003885816,
-  "hausdorff_norm": 0.07884809545663501,
-  "frechet_m": 168.71875470641862,
+  "frechet_norm": 0.07772698097451333,
+  "hausdorff_norm": 0.07842355951333096,
+  "frechet_m": 170.05028932800877,
   "shape_diag_m": 2187.789712091973,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -345,14 +356,15 @@
   "runnable": true,
   "runtime_s": 2.225106954574585,
   "nodes": 31153,
-  "edges": 35830
+  "edges": 35830,
+  "frechet_coarse_norm": 0.07711836003885816
  },
  {
   "route_len_m": 5030.586976566095,
   "len_err": 0.006117395313218976,
-  "frechet_norm": 0.09927648047864945,
-  "hausdorff_norm": 0.10070237076489472,
-  "frechet_m": 115.61671747208732,
+  "frechet_norm": 0.10106937171789937,
+  "hausdorff_norm": 0.09987740768285064,
+  "frechet_m": 117.70470647882007,
   "shape_diag_m": 1164.5932341140158,
   "retraced_share": 0.10273223539291214,
   "retraced_edges": 5,
@@ -374,14 +386,15 @@
   "runnable": false,
   "runtime_s": 1.8635849952697754,
   "nodes": 31153,
-  "edges": 35830
+  "edges": 35830,
+  "frechet_coarse_norm": 0.09927648047864945
  },
  {
   "route_len_m": 8365.899310886416,
   "len_err": 0.04573741386080199,
-  "frechet_norm": 0.08586036239789077,
-  "hausdorff_norm": 0.08684890509071737,
-  "frechet_m": 164.5804624402137,
+  "frechet_norm": 0.08547934876655768,
+  "hausdorff_norm": 0.08523347354682989,
+  "frechet_m": 163.85012077976006,
   "shape_diag_m": 1916.83866505852,
   "retraced_share": 0.03992005341320888,
   "retraced_edges": 4,
@@ -403,14 +416,15 @@
   "runnable": false,
   "runtime_s": 2.463510036468506,
   "nodes": 31153,
-  "edges": 35830
+  "edges": 35830,
+  "frechet_coarse_norm": 0.08586036239789077
  },
  {
   "route_len_m": 4877.182042136212,
   "len_err": -0.02456359157275767,
-  "frechet_norm": 0.11822694976709625,
-  "hausdorff_norm": 0.11217229249070054,
-  "frechet_m": 148.88755988089522,
+  "frechet_norm": 0.1189891930377145,
+  "hausdorff_norm": 0.11182511138760731,
+  "frechet_m": 149.84748095491054,
   "shape_diag_m": 1259.336895472644,
   "retraced_share": 0.058181234822044604,
   "retraced_edges": 5,
@@ -432,14 +446,15 @@
   "runnable": false,
   "runtime_s": 1.6376867294311523,
   "nodes": 31153,
-  "edges": 35830
+  "edges": 35830,
+  "frechet_coarse_norm": 0.11822694976709625
  },
  {
   "route_len_m": 7799.289049043986,
   "len_err": -0.02508886886950179,
-  "frechet_norm": 0.08115414937864333,
-  "hausdorff_norm": 0.0790218670917095,
-  "frechet_m": 153.32980716821538,
+  "frechet_norm": 0.09234604081012028,
+  "hausdorff_norm": 0.0800501123210463,
+  "frechet_m": 174.47537480924055,
   "shape_diag_m": 1889.364971996933,
   "retraced_share": 0.07139943732326001,
   "retraced_edges": 7,
@@ -461,14 +476,15 @@
   "runnable": false,
   "runtime_s": 2.355457067489624,
   "nodes": 31153,
-  "edges": 35830
+  "edges": 35830,
+  "frechet_coarse_norm": 0.08115414937864333
  },
  {
   "route_len_m": 4882.792406244635,
   "len_err": -0.023441518751073143,
-  "frechet_norm": 0.23397176333520722,
-  "hausdorff_norm": 0.12408193417680756,
-  "frechet_m": 168.53169614155644,
+  "frechet_norm": 0.2408735501091083,
+  "hausdorff_norm": 0.12329174155784546,
+  "frechet_m": 173.50310728464578,
   "shape_diag_m": 720.3078428746295,
   "retraced_share": 0.12214100878180416,
   "retraced_edges": 23,
@@ -490,14 +506,15 @@
   "runnable": false,
   "runtime_s": 1.666443109512329,
   "nodes": 31153,
-  "edges": 35830
+  "edges": 35830,
+  "frechet_coarse_norm": 0.23397176333520722
  },
  {
   "route_len_m": 7958.155287976599,
   "len_err": -0.005230589002925168,
-  "frechet_norm": 0.10872967833971037,
-  "hausdorff_norm": 0.09872166023620033,
-  "frechet_m": 140.86179088016715,
+  "frechet_norm": 0.11098661345207719,
+  "hausdorff_norm": 0.09742368254324285,
+  "frechet_m": 143.7857020577119,
   "shape_diag_m": 1295.5229246615131,
   "retraced_share": 0.13574150313420463,
   "retraced_edges": 23,
@@ -519,14 +536,15 @@
   "runnable": false,
   "runtime_s": 2.091622829437256,
   "nodes": 31153,
-  "edges": 35830
+  "edges": 35830,
+  "frechet_coarse_norm": 0.10872967833971037
  },
  {
   "route_len_m": 4988.648876093572,
   "len_err": -0.00227022478128569,
-  "frechet_norm": 0.1410362391093985,
-  "hausdorff_norm": 0.1275901601771247,
-  "frechet_m": 134.59510041873276,
+  "frechet_norm": 0.14271754026031508,
+  "hausdorff_norm": 0.13016636375525323,
+  "frechet_m": 136.19961638335812,
   "shape_diag_m": 954.3299032125389,
   "retraced_share": 0.1329818112985995,
   "retraced_edges": 18,
@@ -548,14 +566,15 @@
   "runnable": false,
   "runtime_s": 1.3746600151062012,
   "nodes": 31153,
-  "edges": 35830
+  "edges": 35830,
+  "frechet_coarse_norm": 0.1410362391093985
  },
  {
   "route_len_m": 8478.104788626457,
   "len_err": 0.05976309857830708,
-  "frechet_norm": 0.11248472218944255,
-  "hausdorff_norm": 0.10058858397837028,
-  "frechet_m": 152.41837282849193,
+  "frechet_norm": 0.1205185474738871,
+  "hausdorff_norm": 0.10025934107046863,
+  "frechet_m": 163.30431852502105,
   "shape_diag_m": 1355.0139953388036,
   "retraced_share": 0.22388745743011432,
   "retraced_edges": 34,
@@ -577,14 +596,15 @@
   "runnable": false,
   "runtime_s": 2.2385051250457764,
   "nodes": 31153,
-  "edges": 35830
+  "edges": 35830,
+  "frechet_coarse_norm": 0.11248472218944255
  },
  {
   "route_len_m": 4874.960121646593,
   "len_err": -0.02500797567068147,
-  "frechet_norm": 0.05427766356986998,
-  "hausdorff_norm": 0.060144914385579756,
-  "frechet_m": 85.92270189915655,
+  "frechet_norm": 0.059831718221636125,
+  "hausdorff_norm": 0.05924239531214333,
+  "frechet_m": 94.71488915977834,
   "shape_diag_m": 1583.0213802138126,
   "retraced_share": 0.031096667622676117,
   "retraced_edges": 1,
@@ -606,14 +626,15 @@
   "runnable": true,
   "runtime_s": 2.7362349033355713,
   "nodes": 62268,
-  "edges": 73466
+  "edges": 73466,
+  "frechet_coarse_norm": 0.05427766356986998
  },
  {
   "route_len_m": 7812.965639104535,
   "len_err": -0.02337929511193315,
-  "frechet_norm": 0.056456443288033537,
-  "hausdorff_norm": 0.06497320935559442,
-  "frechet_m": 130.14458987731143,
+  "frechet_norm": 0.062321760375023905,
+  "hausdorff_norm": 0.06487485422921668,
+  "frechet_m": 143.6654431640176,
   "shape_diag_m": 2305.2211988157032,
   "retraced_share": 0.05622815484689388,
   "retraced_edges": 5,
@@ -635,14 +656,15 @@
   "runnable": true,
   "runtime_s": 4.4201819896698,
   "nodes": 62268,
-  "edges": 73466
+  "edges": 73466,
+  "frechet_coarse_norm": 0.056456443288033537
  },
  {
   "route_len_m": 5119.948861921201,
   "len_err": 0.02398977238424016,
-  "frechet_norm": 0.05290002792770428,
-  "hausdorff_norm": 0.0580753539624343,
-  "frechet_m": 82.57603479203723,
+  "frechet_norm": 0.05559672457299954,
+  "hausdorff_norm": 0.056249518384340856,
+  "frechet_m": 86.78553192708223,
   "shape_diag_m": 1560.9828203661748,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -664,14 +686,15 @@
   "runnable": false,
   "runtime_s": 1.9472219944000244,
   "nodes": 62268,
-  "edges": 73466
+  "edges": 73466,
+  "frechet_coarse_norm": 0.05290002792770428
  },
  {
   "route_len_m": 8027.831279869009,
   "len_err": 0.0034789099836260995,
-  "frechet_norm": 0.03969895164059398,
-  "hausdorff_norm": 0.03880131944498294,
-  "frechet_m": 96.16876600431509,
+  "frechet_norm": 0.043288213298464745,
+  "hausdorff_norm": 0.038133354652558765,
+  "frechet_m": 104.86357657838266,
   "shape_diag_m": 2422.451022761472,
   "retraced_share": 0.05338804659415111,
   "retraced_edges": 5,
@@ -693,14 +716,15 @@
   "runnable": true,
   "runtime_s": 2.758002758026123,
   "nodes": 62268,
-  "edges": 73466
+  "edges": 73466,
+  "frechet_coarse_norm": 0.03969895164059398
  },
  {
   "route_len_m": 4948.611524469783,
   "len_err": -0.010277695106043372,
-  "frechet_norm": 0.05399036693284031,
-  "hausdorff_norm": 0.06239022816128989,
-  "frechet_m": 77.50014678548749,
+  "frechet_norm": 0.06178181704275378,
+  "hausdorff_norm": 0.05977901252461894,
+  "frechet_m": 88.68433688260654,
   "shape_diag_m": 1435.4439724755243,
   "retraced_share": 0.009709011475126837,
   "retraced_edges": 2,
@@ -722,14 +746,15 @@
   "runnable": false,
   "runtime_s": 2.1887941360473633,
   "nodes": 62268,
-  "edges": 73466
+  "edges": 73466,
+  "frechet_coarse_norm": 0.05399036693284031
  },
  {
   "route_len_m": 8165.9671681238915,
   "len_err": 0.020745896015486487,
-  "frechet_norm": 0.03964834843159068,
-  "hausdorff_norm": 0.037023757759350094,
-  "frechet_m": 102.2408828821736,
+  "frechet_norm": 0.03711024703123392,
+  "hausdorff_norm": 0.037244605049093986,
+  "frechet_m": 95.6959008518453,
   "shape_diag_m": 2578.6921000903776,
   "retraced_share": 0.018694069087245586,
   "retraced_edges": 2,
@@ -751,14 +776,15 @@
   "runnable": false,
   "runtime_s": 2.7936079502105713,
   "nodes": 62268,
-  "edges": 73466
+  "edges": 73466,
+  "frechet_coarse_norm": 0.03964834843159068
  },
  {
   "route_len_m": 4983.034010452581,
   "len_err": -0.0033931979094837805,
-  "frechet_norm": 0.09503442979134757,
-  "hausdorff_norm": 0.09148722922609709,
-  "frechet_m": 91.4103302516862,
+  "frechet_norm": 0.09765974285404194,
+  "hausdorff_norm": 0.08999942475095986,
+  "frechet_m": 93.93552806264636,
   "shape_diag_m": 961.8654044895281,
   "retraced_share": 0.08118664737630171,
   "retraced_edges": 12,
@@ -780,14 +806,15 @@
   "runnable": false,
   "runtime_s": 2.060641050338745,
   "nodes": 62268,
-  "edges": 73466
+  "edges": 73466,
+  "frechet_coarse_norm": 0.09503442979134757
  },
  {
   "route_len_m": 7892.651924556226,
   "len_err": -0.013418509430471737,
-  "frechet_norm": 0.06216285032418086,
-  "hausdorff_norm": 0.05612046572171384,
-  "frechet_m": 100.66674707159834,
+  "frechet_norm": 0.05986918224373341,
+  "hausdorff_norm": 0.055999225664328196,
+  "frechet_m": 96.95237259686829,
   "shape_diag_m": 1619.4036558268913,
   "retraced_share": 0.010609703850518048,
   "retraced_edges": 1,
@@ -809,14 +836,15 @@
   "runnable": false,
   "runtime_s": 2.8962130546569824,
   "nodes": 62268,
-  "edges": 73466
+  "edges": 73466,
+  "frechet_coarse_norm": 0.06216285032418086
  },
  {
   "route_len_m": 4734.056660353471,
   "len_err": -0.05318866792930588,
-  "frechet_norm": 0.08303809086523449,
-  "hausdorff_norm": 0.07151803876276361,
-  "frechet_m": 93.79665484678304,
+  "frechet_norm": 0.07816537501982194,
+  "hausdorff_norm": 0.07904367482921688,
+  "frechet_m": 88.29262119720931,
   "shape_diag_m": 1129.5617935028035,
   "retraced_share": 0.002710513422892576,
   "retraced_edges": 4,
@@ -834,18 +862,19 @@
   "rot_deg": -18.0,
   "tx": 500.0,
   "ty": 750.0,
-  "pass": false,
-  "runnable": false,
+  "pass": true,
+  "runnable": true,
   "runtime_s": 2.480983018875122,
   "nodes": 62268,
-  "edges": 73466
+  "edges": 73466,
+  "frechet_coarse_norm": 0.08303809086523449
  },
  {
   "route_len_m": 7886.726470379177,
   "len_err": -0.014159191202602894,
-  "frechet_norm": 0.04822469648788041,
-  "hausdorff_norm": 0.0497894105777335,
-  "frechet_m": 92.09859306548664,
+  "frechet_norm": 0.05351641807300932,
+  "hausdorff_norm": 0.05318818981712739,
+  "frechet_m": 102.20462064841026,
   "shape_diag_m": 1909.780667849976,
   "retraced_share": 0.001544288865129622,
   "retraced_edges": 3,
@@ -867,14 +896,15 @@
   "runnable": false,
   "runtime_s": 2.8520891666412354,
   "nodes": 62268,
-  "edges": 73466
+  "edges": 73466,
+  "frechet_coarse_norm": 0.04822469648788041
  },
  {
   "route_len_m": 5180.301877141226,
   "len_err": 0.03606037542824514,
-  "frechet_norm": 0.05263820075145973,
-  "hausdorff_norm": 0.057327891568960496,
-  "frechet_m": 91.56445146021136,
+  "frechet_norm": 0.05699653222470567,
+  "hausdorff_norm": 0.057270900375591474,
+  "frechet_m": 99.14579400103658,
   "shape_diag_m": 1739.50572308785,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -896,14 +926,15 @@
   "runnable": false,
   "runtime_s": 1.9749560356140137,
   "nodes": 40360,
-  "edges": 52100
+  "edges": 52100,
+  "frechet_coarse_norm": 0.05263820075145973
  },
  {
   "route_len_m": 8085.020945692788,
   "len_err": 0.010627618211598522,
-  "frechet_norm": 0.034493808015735025,
-  "hausdorff_norm": 0.03449427158625971,
-  "frechet_m": 99.39482183218924,
+  "frechet_norm": 0.03326843276512069,
+  "hausdorff_norm": 0.03346386661974867,
+  "frechet_m": 95.86387057691391,
   "shape_diag_m": 2881.5264985196286,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -925,14 +956,15 @@
   "runnable": false,
   "runtime_s": 3.5153732299804688,
   "nodes": 40360,
-  "edges": 52100
+  "edges": 52100,
+  "frechet_coarse_norm": 0.034493808015735025
  },
  {
   "route_len_m": 4962.733089369407,
   "len_err": -0.007453382126118568,
-  "frechet_norm": 0.09410968459261677,
-  "hausdorff_norm": 0.10001865414965731,
-  "frechet_m": 128.75995498250444,
+  "frechet_norm": 0.09620568617058713,
+  "hausdorff_norm": 0.09980186462389186,
+  "frechet_m": 131.62768395206783,
   "shape_diag_m": 1368.1902722326847,
   "retraced_share": 0.053880765662049024,
   "retraced_edges": 8,
@@ -954,14 +986,15 @@
   "runnable": false,
   "runtime_s": 2.004732847213745,
   "nodes": 40360,
-  "edges": 52100
+  "edges": 52100,
+  "frechet_coarse_norm": 0.09410968459261677
  },
  {
   "route_len_m": 7607.577185851222,
   "len_err": -0.049052851768597305,
-  "frechet_norm": 0.03742313100105339,
-  "hausdorff_norm": 0.039255948705163336,
-  "frechet_m": 93.83566285736072,
+  "frechet_norm": 0.039239291042951846,
+  "hausdorff_norm": 0.03906297504967191,
+  "frechet_m": 98.3895464269048,
   "shape_diag_m": 2507.4241611349785,
   "retraced_share": 0.004853484883455632,
   "retraced_edges": 4,
@@ -983,14 +1016,15 @@
   "runnable": false,
   "runtime_s": 2.8908820152282715,
   "nodes": 40360,
-  "edges": 52100
+  "edges": 52100,
+  "frechet_coarse_norm": 0.03742313100105339
  },
  {
   "route_len_m": 5150.824624371498,
   "len_err": 0.03016492487429967,
-  "frechet_norm": 0.056639488467943935,
-  "hausdorff_norm": 0.05772943974416859,
-  "frechet_m": 82.31722857132884,
+  "frechet_norm": 0.05770254418992343,
+  "hausdorff_norm": 0.05659061948214964,
+  "frechet_m": 83.86222488427704,
   "shape_diag_m": 1453.35402557383,
   "retraced_share": 0.016319374319754523,
   "retraced_edges": 11,
@@ -1012,14 +1046,15 @@
   "runnable": true,
   "runtime_s": 1.9032447338104248,
   "nodes": 40360,
-  "edges": 52100
+  "edges": 52100,
+  "frechet_coarse_norm": 0.056639488467943935
  },
  {
   "route_len_m": 8315.390559383535,
   "len_err": 0.03942381992294197,
-  "frechet_norm": 0.04423604128084395,
-  "hausdorff_norm": 0.04893512230959853,
-  "frechet_m": 104.9193373344146,
+  "frechet_norm": 0.04692562368617142,
+  "hausdorff_norm": 0.046748604268615414,
+  "frechet_m": 111.29850679674755,
   "shape_diag_m": 2371.806660281987,
   "retraced_share": 0.009711487034698327,
   "retraced_edges": 10,
@@ -1041,14 +1076,15 @@
   "runnable": true,
   "runtime_s": 2.8346152305603027,
   "nodes": 40360,
-  "edges": 52100
+  "edges": 52100,
+  "frechet_coarse_norm": 0.04423604128084395
  },
  {
   "route_len_m": 4886.546964318374,
   "len_err": -0.022690607136325203,
-  "frechet_norm": 0.06898609132103503,
-  "hausdorff_norm": 0.06346196807627723,
-  "frechet_m": 81.29351044127166,
+  "frechet_norm": 0.07365389892138392,
+  "hausdorff_norm": 0.06309265750137487,
+  "frechet_m": 86.79407524542815,
   "shape_diag_m": 1178.4043549150015,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -1070,14 +1106,15 @@
   "runnable": false,
   "runtime_s": 1.646378993988037,
   "nodes": 40360,
-  "edges": 52100
+  "edges": 52100,
+  "frechet_coarse_norm": 0.06898609132103503
  },
  {
   "route_len_m": 8393.065392216553,
   "len_err": 0.04913317402706907,
-  "frechet_norm": 0.04942808776181739,
-  "hausdorff_norm": 0.051647403577258603,
-  "frechet_m": 88.48302692204699,
+  "frechet_norm": 0.05038328163055391,
+  "hausdorff_norm": 0.050834390889831195,
+  "frechet_m": 90.19295438698278,
   "shape_diag_m": 1790.1365585580893,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -1099,14 +1136,15 @@
   "runnable": false,
   "runtime_s": 2.13539719581604,
   "nodes": 40360,
-  "edges": 52100
+  "edges": 52100,
+  "frechet_coarse_norm": 0.04942808776181739
  },
  {
   "route_len_m": 4775.667539050975,
   "len_err": -0.044866492189804874,
-  "frechet_norm": 0.07563545956340066,
-  "hausdorff_norm": 0.0691213988558124,
-  "frechet_m": 78.86877015978114,
+  "frechet_norm": 0.08556714802505058,
+  "hausdorff_norm": 0.0744625914638789,
+  "frechet_m": 89.22502447623471,
   "shape_diag_m": 1042.7486077964554,
   "retraced_share": 0.018581906554550488,
   "retraced_edges": 11,
@@ -1124,18 +1162,19 @@
   "rot_deg": 12.0,
   "tx": -250.0,
   "ty": -1000.0,
-  "pass": true,
-  "runnable": true,
+  "pass": false,
+  "runnable": false,
   "runtime_s": 2.0112860202789307,
   "nodes": 40360,
-  "edges": 52100
+  "edges": 52100,
+  "frechet_coarse_norm": 0.07563545956340066
  },
  {
   "route_len_m": 7993.687744891659,
   "len_err": -0.000789031888542624,
-  "frechet_norm": 0.08402469032082847,
-  "hausdorff_norm": 0.052097644330123684,
-  "frechet_m": 143.16474379241438,
+  "frechet_norm": 0.09192531913696385,
+  "hausdorff_norm": 0.05197563706583044,
+  "frechet_m": 156.62616204866956,
   "shape_diag_m": 1703.8413738363517,
   "retraced_share": 0.026353856235687114,
   "retraced_edges": 11,
@@ -1157,14 +1196,15 @@
   "runnable": false,
   "runtime_s": 2.7494428157806396,
   "nodes": 40360,
-  "edges": 52100
+  "edges": 52100,
+  "frechet_coarse_norm": 0.08402469032082847
  },
  {
   "route_len_m": 4760.081424338032,
   "len_err": -0.047983715132393634,
-  "frechet_norm": 0.04142822784853802,
-  "hausdorff_norm": 0.04435327370716114,
-  "frechet_m": 67.8249808228733,
+  "frechet_norm": 0.04234851227491678,
+  "hausdorff_norm": 0.043262295456757194,
+  "frechet_m": 69.33164130081916,
   "shape_diag_m": 1637.1682870636428,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -1186,14 +1226,15 @@
   "runnable": false,
   "runtime_s": 3.272364616394043,
   "nodes": 78220,
-  "edges": 94345
+  "edges": 94345,
+  "frechet_coarse_norm": 0.04142822784853802
  },
  {
   "route_len_m": 8450.708680616506,
   "len_err": 0.05633858507706324,
-  "frechet_norm": 0.05328222354212902,
-  "hausdorff_norm": 0.056932466307646964,
-  "frechet_m": 149.5743223714094,
+  "frechet_norm": 0.05692205837618522,
+  "hausdorff_norm": 0.056323606662864636,
+  "frechet_m": 159.7920984448374,
   "shape_diag_m": 2807.208716677232,
   "retraced_share": 0.016786530361045923,
   "retraced_edges": 4,
@@ -1215,14 +1256,15 @@
   "runnable": false,
   "runtime_s": 5.756397008895874,
   "nodes": 78220,
-  "edges": 94345
+  "edges": 94345,
+  "frechet_coarse_norm": 0.05328222354212902
  },
  {
   "route_len_m": 4965.048424807781,
   "len_err": -0.006990315038443828,
-  "frechet_norm": 0.05773182723744988,
-  "hausdorff_norm": 0.06476245755725303,
-  "frechet_m": 84.48504356659423,
+  "frechet_norm": 0.06429860413102777,
+  "hausdorff_norm": 0.06185404868211853,
+  "frechet_m": 94.09489758462442,
   "shape_diag_m": 1463.4049814343982,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -1244,14 +1286,15 @@
   "runnable": false,
   "runtime_s": 3.0912909507751465,
   "nodes": 78220,
-  "edges": 94345
+  "edges": 94345,
+  "frechet_coarse_norm": 0.05773182723744988
  },
  {
   "route_len_m": 8071.968601885768,
   "len_err": 0.00899607523572099,
-  "frechet_norm": 0.047613474885434735,
-  "hausdorff_norm": 0.03791841838136847,
-  "frechet_m": 115.87945096098323,
+  "frechet_norm": 0.05030977354640781,
+  "hausdorff_norm": 0.03657390852398324,
+  "frechet_m": 122.44157668720226,
   "shape_diag_m": 2433.753286014239,
   "retraced_share": 0.016673316680361133,
   "retraced_edges": 6,
@@ -1273,14 +1316,15 @@
   "runnable": false,
   "runtime_s": 3.2958779335021973,
   "nodes": 78220,
-  "edges": 94345
+  "edges": 94345,
+  "frechet_coarse_norm": 0.047613474885434735
  },
  {
   "route_len_m": 4847.610949169881,
   "len_err": -0.0304778101660238,
-  "frechet_norm": 0.05199226408503194,
-  "hausdorff_norm": 0.058033868654460176,
-  "frechet_m": 76.78426827475526,
+  "frechet_norm": 0.05614723340808627,
+  "hausdorff_norm": 0.05580360664399028,
+  "frechet_m": 82.92049420738644,
   "shape_diag_m": 1476.84024971824,
   "retraced_share": 0.0030853223723066865,
   "retraced_edges": 3,
@@ -1302,14 +1346,15 @@
   "runnable": false,
   "runtime_s": 2.95645809173584,
   "nodes": 78220,
-  "edges": 94345
+  "edges": 94345,
+  "frechet_coarse_norm": 0.05199226408503194
  },
  {
   "route_len_m": 8346.993830309697,
   "len_err": 0.04337422878871222,
-  "frechet_norm": 0.04861821481372876,
-  "hausdorff_norm": 0.058728547579720264,
-  "frechet_m": 108.0524459611581,
+  "frechet_norm": 0.05830667738661045,
+  "hausdorff_norm": 0.05867473793066536,
+  "frechet_m": 129.5847478487089,
   "shape_diag_m": 2222.4683973926244,
   "retraced_share": 0.0,
   "retraced_edges": 0,
@@ -1331,14 +1376,15 @@
   "runnable": false,
   "runtime_s": 3.89764404296875,
   "nodes": 78220,
-  "edges": 94345
+  "edges": 94345,
+  "frechet_coarse_norm": 0.04861821481372876
  },
  {
   "route_len_m": 5004.168284860335,
   "len_err": 0.0008336569720670539,
-  "frechet_norm": 0.07578904999500945,
-  "hausdorff_norm": 0.07746644051706199,
-  "frechet_m": 77.91626692772441,
+  "frechet_norm": 0.076375438238616,
+  "hausdorff_norm": 0.07625961785299677,
+  "frechet_m": 78.51911368349106,
   "shape_diag_m": 1028.067602547532,
   "retraced_share": 0.02739823517876005,
   "retraced_edges": 17,
@@ -1360,14 +1406,15 @@
   "runnable": false,
   "runtime_s": 2.7085249423980713,
   "nodes": 78220,
-  "edges": 94345
+  "edges": 94345,
+  "frechet_coarse_norm": 0.07578904999500945
  },
  {
   "route_len_m": 8256.980144374604,
   "len_err": 0.03212251804682542,
-  "frechet_norm": 0.07928642849012467,
-  "hausdorff_norm": 0.06598441938657068,
-  "frechet_m": 124.75229382854616,
+  "frechet_norm": 0.08742338653380258,
+  "hausdorff_norm": 0.06608774262815668,
+  "frechet_m": 137.55529429238837,
   "shape_diag_m": 1573.4381810890168,
   "retraced_share": 0.02223089302683416,
   "retraced_edges": 7,
@@ -1385,18 +1432,19 @@
   "rot_deg": 24.0,
   "tx": -250.0,
   "ty": -500.0,
-  "pass": true,
+  "pass": false,
   "runnable": false,
   "runtime_s": 4.016024827957153,
   "nodes": 78220,
-  "edges": 94345
+  "edges": 94345,
+  "frechet_coarse_norm": 0.07928642849012467
  },
  {
   "route_len_m": 4698.749133720785,
   "len_err": -0.06025017325584303,
-  "frechet_norm": 0.07200490191021351,
-  "hausdorff_norm": 0.06978524190484443,
-  "frechet_m": 81.54043501020368,
+  "frechet_norm": 0.07193504873369376,
+  "hausdorff_norm": 0.07191303483340604,
+  "frechet_m": 81.46133125130449,
   "shape_diag_m": 1132.4289436833133,
   "retraced_share": 0.015731231380823822,
   "retraced_edges": 10,
@@ -1418,14 +1466,15 @@
   "runnable": false,
   "runtime_s": 3.270543098449707,
   "nodes": 78220,
-  "edges": 94345
+  "edges": 94345,
+  "frechet_coarse_norm": 0.07200490191021351
  },
  {
   "route_len_m": 8287.826659747547,
   "len_err": 0.035978332468443286,
-  "frechet_norm": 0.06639111358737791,
-  "hausdorff_norm": 0.06045671812858133,
-  "frechet_m": 116.56541644038019,
+  "frechet_norm": 0.07988797575706034,
+  "hausdorff_norm": 0.05868104257658594,
+  "frechet_m": 140.2623733738839,
   "shape_diag_m": 1755.7382327526025,
   "retraced_share": 0.00901104632672612,
   "retraced_edges": 9,
@@ -1447,6 +1496,7 @@
   "runnable": false,
   "runtime_s": 3.91715407371521,
   "nodes": 78220,
-  "edges": 94345
+  "edges": 94345,
+  "frechet_coarse_norm": 0.06639111358737791
  }
 ]
