@@ -18,7 +18,7 @@ struct ReadinessLineView: View {
         VStack(alignment: .leading, spacing: BL.Space.s) {
             HStack(alignment: .firstTextBaseline, spacing: BL.Space.s) {
                 Image(systemName: model.symbol).foregroundStyle(ink).accessibilityHidden(true)
-                Text("Readiness").font(BLFont.label).foregroundStyle(BL.textSecondary)
+                Text("Readiness").blLabel().foregroundStyle(BL.textSecondary)
             }
             Text(model.headline)
                 .font(.headline)

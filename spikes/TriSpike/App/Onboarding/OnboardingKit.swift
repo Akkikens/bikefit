@@ -44,7 +44,7 @@ struct OBSectionLabel: View {
     var text: String
     var body: some View {
         Text(text)
-            .font(BLFont.label)
+            .blLabel()
             .foregroundStyle(BL.textSecondary)
             .accessibilityAddTraits(.isHeader)
     }

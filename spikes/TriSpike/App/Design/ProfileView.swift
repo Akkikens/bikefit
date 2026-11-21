@@ -378,16 +378,16 @@ struct ProfileLegend: View {
     @ViewBuilder private var items: some View {
         if hasEasyEnds {
             item("Easy warm up and cool down") {
-                RoundedRectangle(cornerRadius: 2).fill(color.opacity(0.55))
-                    .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(color, lineWidth: 1))
+                RoundedRectangle(cornerRadius: BL.Radius.block).fill(color.opacity(0.55))
+                    .overlay(RoundedRectangle(cornerRadius: BL.Radius.block).strokeBorder(color, lineWidth: 1))
             }
         }
-        item(workWord) { RoundedRectangle(cornerRadius: 2).fill(color) }
+        item(workWord) { RoundedRectangle(cornerRadius: BL.Radius.block).fill(color) }
         if hasRest {
             if sport == .swim {
                 Text("Gaps are rest").font(.caption.weight(.medium)).foregroundStyle(ink).lineLimit(1)
             } else {
-                item("Easy rest") { RoundedRectangle(cornerRadius: 2).strokeBorder(color, lineWidth: 1.5) }
+                item("Easy rest") { RoundedRectangle(cornerRadius: BL.Radius.block).strokeBorder(color, lineWidth: 1.5) }
             }
         }
     }

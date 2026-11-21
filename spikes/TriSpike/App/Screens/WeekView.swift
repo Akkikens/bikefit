@@ -82,7 +82,7 @@ struct WeekView: View {
                     .foregroundStyle(BL.textPrimary)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
-                if day.isToday { Text("today").font(BLFont.label).foregroundStyle(BL.textPrimary) }
+                if day.isToday { Text("today").blLabel().foregroundStyle(BL.textPrimary) }
             }
             .frame(minWidth: dayColumn, alignment: .leading)
             VStack(alignment: .leading, spacing: 6) {
@@ -97,11 +97,11 @@ struct WeekView: View {
                 }
                 ProfileView(steps: s.steps, mode: .state(s.state), height: 22)
                 if s.state == .done, let done = s.doneMinutes {
-                    Text("planned \(s.minutes) min, done \(done) min").font(BLFont.label).foregroundStyle(BL.textSecondary)
+                    Text("planned \(s.minutes) min, done \(done) min").blLabel().foregroundStyle(BL.textSecondary)
                 } else if s.state == .skipped {
-                    Text("skipped, left out of this week's totals").font(BLFont.label).foregroundStyle(BL.textSecondary)
+                    Text("skipped, left out of this week's totals").blLabel().foregroundStyle(BL.textSecondary)
                 } else {
-                    Text("\(s.minutes) min").font(BLFont.label).foregroundStyle(BL.textSecondary)
+                    Text("\(s.minutes) min").blLabel().foregroundStyle(BL.textSecondary)
                 }
             }
             Spacer(minLength: 4)

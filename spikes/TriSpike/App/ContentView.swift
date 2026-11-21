@@ -5,6 +5,7 @@ struct ContentView: View {
     enum Tab: String { case today, week, race, methods }
 
     @ObservedObject private var setup = UserSetup.shared
+    @ObservedObject private var themes = ThemeStore.shared
     @EnvironmentObject private var player: PhonePlayer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -39,6 +40,8 @@ struct ContentView: View {
                     .transition(.opacity)
             }
         }
+        // Tokens are read when a view is built, so a new theme rebuilds the shell (the selected tab is kept here).
+        .id(themes.theme)
         .background(BL.background.ignoresSafeArea())
         // A cross fade, or an instant swap under Reduce Motion.
         .animation(Motion(reduce: reduceMotion).animation(.easeInOut(duration: 0.4)), value: showOnboarding)

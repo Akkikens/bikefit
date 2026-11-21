@@ -21,7 +21,7 @@ struct OnboardingStartStep: View {
     private func questionBlock(_ q: StartQuestion) -> some View {
         VStack(alignment: .leading, spacing: BL.Space.m) {
             Label(q.title, systemImage: q.symbol)
-                .font(BLFont.label)
+                .blLabel()
                 .foregroundStyle(BL.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             Text(q.prompt)

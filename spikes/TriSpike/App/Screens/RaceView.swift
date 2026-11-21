@@ -162,7 +162,7 @@ struct RaceView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(BL.textPrimary)
-                Text("\(daysWord) to go").font(BLFont.label).foregroundStyle(BL.textSecondary)
+                Text("\(daysWord) to go").blLabel().foregroundStyle(BL.textSecondary)
             }
             Text(raceDateText).font(BLFont.meta).foregroundStyle(BL.textSecondary)
             Text("Race starts \(Demo.raceStartLabel). Wake up at \(Demo.raceWakeLabel).").font(BLFont.meta).foregroundStyle(BL.textSecondary)
@@ -257,7 +257,7 @@ struct RaceView: View {
                         .foregroundStyle(item.done ? BL.accent : BL.textPrimary)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.when).font(BLFont.label).foregroundStyle(BL.textSecondary)
+                        Text(item.when).blLabel().foregroundStyle(BL.textSecondary)
                         Text(item.text).font(.body).foregroundStyle(BL.textPrimary)
                     }
                     Spacer()
@@ -414,14 +414,14 @@ struct RaceView: View {
             Image(systemName: setup.followDevice.symbol).font(.title3).foregroundStyle(BL.textSecondary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Recording the race").font(BLFont.label).foregroundStyle(BL.textSecondary)
+                Text("Recording the race").blLabel().foregroundStyle(BL.textSecondary)
                 Text(raceTrackingCopy).font(.subheadline).foregroundStyle(BL.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
         .padding(14)
-        .cardSurface(radius: 18)
+        .cardSurface(radius: BL.Radius.largeCard)
         .accessibilityElement(children: .combine)
     }
 

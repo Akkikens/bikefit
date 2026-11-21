@@ -47,7 +47,7 @@ struct SessionDetailView: View {
                                 // The bracket spans only the repeated rows, in the same hairline the Profile uses,
                                 // and starts below the count so it never touches the label.
                                 VStack(alignment: .leading, spacing: 0) {
-                                    Text("Repeat \(count) times").font(BLFont.label).foregroundStyle(BL.textSecondary)
+                                    Text("Repeat \(count) times").blLabel().foregroundStyle(BL.textSecondary)
                                         .padding(.top, 10).padding(.leading, 12)
                                     VStack(spacing: 0) {
                                         StepRow(number: n, step: work, indented: true)

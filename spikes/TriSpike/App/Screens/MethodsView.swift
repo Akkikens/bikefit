@@ -18,8 +18,10 @@ struct MethodsView: View {
                         .accessibilityAddTraits(.isHeader)
                     VStack(alignment: .leading, spacing: BL.Space.sectionGap) {
                         setupCard
+                        AppearanceCard()
                         connectionsLink
                         glossaryLink
+                        PrivacyAndDataSection()
                         section("How your effort ranges are set") {
                             introRow
                             rule

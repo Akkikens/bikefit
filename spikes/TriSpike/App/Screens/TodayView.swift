@@ -96,7 +96,7 @@ struct TodayView: View {
                 .font(BLFont.meta)
                 .foregroundStyle(BL.textSecondary)
             Label("Rest", systemImage: "moon.zzz")
-                .font(BLFont.label)
+                .blLabel()
                 .foregroundStyle(BL.textSecondary)
             Text("Rest day")
                 .font(BLFont.sessionName)
@@ -112,7 +112,7 @@ struct TodayView: View {
                     HStack(spacing: BL.Space.s) {
                         Image(systemName: next.sport.symbol()).foregroundStyle(next.sport.ink)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Next: \(Demo.dayName(of: next) ?? "this week")").font(BLFont.label).foregroundStyle(BL.textSecondary)
+                            Text("Next: \(Demo.dayName(of: next) ?? "this week")").blLabel().foregroundStyle(BL.textSecondary)
                             Text(next.name).font(.body).foregroundStyle(BL.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -142,7 +142,7 @@ struct TodayView: View {
                             Text(other.name).font(.body).foregroundStyle(BL.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
-                            Text("\(other.minutes) min").font(BLFont.label).foregroundStyle(BL.textSecondary)
+                            Text("\(other.minutes) min").blLabel().foregroundStyle(BL.textSecondary)
                         }
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
@@ -234,6 +234,7 @@ struct TodayView: View {
             }
         }
         .card()
+        .signatureTick()
     }
 
     /// Both labels share one line and both values share one baseline: the labels sit in their own row,
@@ -241,9 +242,9 @@ struct TodayView: View {
     private var readouts: some View {
         Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 2) {
             GridRow {
-                Text(lead.label).font(BLFont.label).foregroundStyle(BL.textSecondary)
+                Text(lead.label).blLabel().foregroundStyle(BL.textSecondary)
                 if session.headlineTarget != nil {
-                    Text(session.targetLabel).font(BLFont.label).foregroundStyle(BL.textSecondary)
+                    Text(session.targetLabel).blLabel().foregroundStyle(BL.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }

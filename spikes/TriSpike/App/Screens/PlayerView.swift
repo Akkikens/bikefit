@@ -125,7 +125,7 @@ struct PlayerView: View {
                 .accessibilityValue(spokenRemaining)
                 .accessibilityAddTraits(.updatesFrequently)
             Text("left in this step")
-                .font(BLFont.label)
+                .blLabel()
                 .foregroundStyle(BL.Player.textSecondary)
                 .opacity(dimSecondary)
                 .accessibilityHidden(true)
@@ -148,7 +148,7 @@ struct PlayerView: View {
                 .opacity(dimSecondary)
                 .accessibilityLabel("\(placeText), \(spokenSessionLeft) left in the session")
             if player.isPaused {
-                Text("paused").font(BLFont.label).foregroundStyle(BL.Player.textPrimary)
+                Text("paused").blLabel().foregroundStyle(BL.Player.textPrimary)
             }
         }
         .frame(maxWidth: .infinity)

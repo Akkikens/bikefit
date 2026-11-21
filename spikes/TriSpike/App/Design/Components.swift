@@ -34,7 +34,7 @@ struct SportChip: View {
         .padding(.horizontal, inset)
         .padding(.vertical, 4)
         .frame(minHeight: 28)
-        .background(sport.fill.opacity(0.12), in: Capsule())
+        .background(sport.fill.opacity(0.12), in: BL.chipShape)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(second == nil ? sport.word : "\(sport.word) then \(second!.word.lowercased())")
     }
@@ -78,7 +78,7 @@ struct Readout: View {
                 if let term {
                     CompactJargon(term: term, label: label)
                 } else {
-                    Text(label).font(BLFont.label).foregroundStyle(BL.textSecondary)
+                    Text(label).blLabel().foregroundStyle(BL.textSecondary)
                 }
             }
             // Value and unit stay on one line when they fit, and stack (unit under value) when the cell is narrow,
@@ -170,7 +170,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .font(.body.weight(.semibold))
             .foregroundStyle(BL.onAccent)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(BL.accent, in: RoundedRectangle(cornerRadius: BL.Radius.button, style: .continuous))
+            .background(BL.accent, in: RoundedRectangle(cornerRadius: BL.Radius.primaryButton, style: .continuous))
             .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
@@ -242,11 +242,11 @@ struct WeekStripKey: View {
     }
 
     @ViewBuilder private var items: some View {
-        item("Done") { RoundedRectangle(cornerRadius: 2).fill(BL.textSecondary).frame(width: 14, height: 10) }
-        item("Planned") { RoundedRectangle(cornerRadius: 2).strokeBorder(BL.textSecondary, lineWidth: 1.5).frame(width: 14, height: 10) }
+        item("Done") { RoundedRectangle(cornerRadius: BL.Radius.block).fill(BL.textSecondary).frame(width: 14, height: 10) }
+        item("Planned") { RoundedRectangle(cornerRadius: BL.Radius.block).strokeBorder(BL.textSecondary, lineWidth: 1.5).frame(width: 14, height: 10) }
         item("Skipped") {
             ZStack {
-                RoundedRectangle(cornerRadius: 2).strokeBorder(BL.textSecondary, lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: BL.Radius.block).strokeBorder(BL.textSecondary, lineWidth: 1.5)
                 Path { p in p.move(to: CGPoint(x: 0, y: 10)); p.addLine(to: CGPoint(x: 14, y: 0)) }.stroke(BL.textSecondary, lineWidth: 1.5)
             }.frame(width: 14, height: 10)
         }
@@ -279,7 +279,7 @@ struct DayCell: View {
         // Fixed slots (label, symbol, profile) so weekday, symbol and bar baseline line up across all seven cells.
         VStack(spacing: 0) {
             Text(weekdayFormatter.string(from: day.date))
-                .font(BLFont.label)
+                .blLabel()
                 .foregroundStyle(day.isToday ? BL.textPrimary : BL.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -325,7 +325,7 @@ struct DayCell: View {
         .frame(minHeight: cellHeight, alignment: .top)
         .overlay {
             if day.isToday {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(BL.accent, lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: BL.Radius.chip, style: .continuous).strokeBorder(BL.accent, lineWidth: 1.5)
             }
         }
         .contentShape(Rectangle())
@@ -444,7 +444,7 @@ struct ArcBar: View {
                             Button { selected = phase } label: {
                                 // A band too narrow for its word (a one week taper) shows no word; the key below names every phase.
                                 Text(perWeek * CGFloat(weeks) >= 40 ? phase.rawValue : "")
-                                    .font(BLFont.label)
+                                    .blLabel()
                                     .lineLimit(1)
                                     .foregroundStyle(phase == position.phase ? BL.textPrimary : BL.textSecondary)
                                     .frame(width: perWeek * CGFloat(weeks), height: 44, alignment: .topLeading)
@@ -538,7 +538,7 @@ struct StepRow: View {
     @ScaledMetric(relativeTo: .footnote) private var numberWidth: CGFloat = 18
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text("\(number)").font(BLFont.label).foregroundStyle(BL.textSecondary)
+            Text("\(number)").blLabel().foregroundStyle(BL.textSecondary)
                 .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 .frame(minWidth: numberWidth, alignment: .trailing)
             VStack(alignment: .leading, spacing: 2) {
@@ -639,14 +639,14 @@ struct WatchCard: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "applewatch").font(.title3).foregroundStyle(BL.textSecondary)
             VStack(alignment: .leading, spacing: 4) {
-                Text("On your watch").font(BLFont.label).foregroundStyle(BL.textSecondary)
+                Text("On your watch").blLabel().foregroundStyle(BL.textSecondary)
                 Text(line).font(.subheadline).foregroundStyle(BL.textPrimary)
             }
             Spacer(minLength: 0)
         }
         .padding(14)
         .frame(minHeight: 72)
-        .cardSurface(radius: 18)
+        .cardSurface(radius: BL.Radius.largeCard)
         .accessibilityElement(children: .combine)
     }
 }
@@ -690,7 +690,7 @@ struct FollowCard: View {
             Image(systemName: tracker.symbol).font(.title3).foregroundStyle(BL.textSecondary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text("How you will follow this").font(BLFont.label).foregroundStyle(BL.textSecondary)
+                Text("How you will follow this").blLabel().foregroundStyle(BL.textSecondary)
                 Text(Self.copy(for: tracker)).font(.subheadline).foregroundStyle(BL.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -698,7 +698,7 @@ struct FollowCard: View {
         }
         .padding(14)
         .frame(minHeight: 72)
-        .cardSurface(radius: 18)
+        .cardSurface(radius: BL.Radius.largeCard)
         .accessibilityElement(children: .combine)
     }
 }
@@ -710,8 +710,13 @@ struct SectionLabel: View {
     var trailing: String? = nil
     var body: some View {
         HStack {
-            Text(text).font(BLFont.label).foregroundStyle(BL.textSecondary)
-            Spacer()
+            Text(text).blLabel().foregroundStyle(BL.textSecondary)
+            if Theme.active.shape.editorialDetails {
+                // Midnight Plum: a thin rule runs from the kicker to the trailing edge, like a magazine column.
+                Rectangle().fill(BL.separator).frame(height: 0.5).accessibilityHidden(true)
+            } else {
+                Spacer()
+            }
             if let trailing { Text(trailing).font(BLFont.label.monospacedDigit()).foregroundStyle(BL.textSecondary) }
         }
         .accessibilityElement(children: .combine)

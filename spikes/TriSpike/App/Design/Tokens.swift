@@ -1,51 +1,240 @@
 import SwiftUI
 import UIKit
 
-/// Contour design tokens (docs/design/brickline-design.md section 2).
-/// Ink tokens color symbols, words and targets. Fill tokens color Profile blocks and strokes only, never text.
-enum BL {
-    // Surfaces
-    static let background = dynamic(0xF4F2EC, 0x121214)
-    static let surface = dynamic(0xFFFFFF, 0x1C1C1F)
-    static let surfaceElevated = dynamic(0xFFFFFF, 0x27272B)
-    static let separator = dynamic(0xD9D6CE, 0x2E2E33, highContrastLight: 0x7F7B74, highContrastDark: 0x7A7A82)
+// MARK: Themes
 
-    // Text and accent (accent is ink, never blue)
-    static let textPrimary = dynamic(0x1B1C1F, 0xF2F0EA)
-    static let textSecondary = dynamic(0x5B5E66, 0x9D9B94, highContrastLight: 0x1B1C1F, highContrastDark: 0xF2F0EA)
-    static let accent = dynamic(0x1B1C1F, 0xF2F0EA)
-    static let onAccent = dynamic(0xF2F0EA, 0x1B1C1F)
+/// Every color of one look in one appearance (light or dark), as 0xRRGGBB. Plain numbers keep the contrast tests free of UI types.
+/// Ink colors text, symbols and targets. Fill colors Profile blocks and strokes only, never text.
+struct ThemePalette: Equatable {
+    var background, surface, surfaceElevated: UInt32
+    var separator, separatorHighContrast: UInt32
+    var textPrimary, textSecondary, textSecondaryHighContrast: UInt32
+    var accent, onAccent: UInt32
+    var swimInk, swimFill, bikeInk, bikeFill, runInk, runFill: UInt32
+    var success, warning, destructive: UInt32
+}
 
-    // Sport
-    static let swimInk = dynamic(0x1A6698, 0x8FC6F0)
-    static let swimFill = dynamic(0x2E86C4, 0x4FA3E0)
-    static let bikeInk = dynamic(0x8A5A00, 0xF2C25C)
-    static let bikeFill = dynamic(0xA8760A, 0xD9A030)
-    static let runInk = dynamic(0x1B1C1F, 0xF2F0EA)
-    static let runFill = dynamic(0x2B2D32, 0xE2DFD8)
+/// The player is always true black. It reads the dark palette, plus these four.
+struct ThemePlayerPalette: Equatable {
+    var background: UInt32 = 0x000000
+    var textPrimary, textSecondary, accent, onAccent, plate: UInt32
+}
 
-    // Status (warning is text only)
-    static let success = dynamic(0x246B42, 0x6FC792)
-    static let warning = dynamic(0x9E4612, 0xF0A548)
-    static let destructive = dynamic(0xB8342A, 0xF2736A)
+/// Radii and the few shape habits that make a theme feel different.
+struct ThemeShape: Equatable {
+    var card, chip, button, sheet, block, plate: CGFloat
+    /// Primary buttons are a full height pill.
+    var pillPrimary: Bool
+    /// Sport chips are capsules instead of rounded rectangles.
+    var capsuleChip: Bool
+    /// A short accent tick on the leading edge of the hero card (Voltage).
+    var signatureTick: UInt32?
+    /// A 0.5 pt highlight along the top edge of dark cards, and a thin rule after section kickers (Midnight Plum).
+    var editorialDetails: Bool
+}
 
-    // The player is always true black and always uses the dark tokens.
-    static let playerBackground = Color.black
-    enum Player {
-        static let textPrimary = Color(uiColor: UIColor(hex: 0xF2F0EA))
-        static let textSecondary = Color(uiColor: UIColor(hex: 0x9D9B94))
-        static let accent = Color(uiColor: UIColor(hex: 0xF2F0EA))
-        static let onAccent = Color(uiColor: UIColor(hex: 0x1B1C1F))
-        static let plate = Color(uiColor: UIColor(hex: 0x27272B))
-        static let swimFill = Color(uiColor: UIColor(hex: 0x4FA3E0))
-        static let bikeFill = Color(uiColor: UIColor(hex: 0xD9A030))
-        static let runFill = Color(uiColor: UIColor(hex: 0xE2DFD8))
-        static let swimInk = Color(uiColor: UIColor(hex: 0x8FC6F0))
-        static let bikeInk = Color(uiColor: UIColor(hex: 0xF2C25C))
-        static let runInk = Color(uiColor: UIColor(hex: 0xF2F0EA))
+/// Type habits that change per theme. Everything is a system font.
+struct ThemeType: Equatable {
+    enum Display { case expandedHeavy, expandedBold, serif }
+    var display: Display
+    var labelUppercase: Bool
+    var labelTracking: CGFloat
+    var labelSmallCaps: Bool
+}
+
+/// The three looks. Each draws every screen from the same token names (`BL.*`).
+enum Theme: String, CaseIterable, Identifiable {
+    case voltage, tideline, midnightPlum
+
+    var id: String { rawValue }
+
+    /// Plain name shown in Appearance and accepted after `-theme`.
+    var title: String {
+        switch self {
+        case .voltage: return "Voltage"
+        case .tideline: return "Tideline"
+        case .midnightPlum: return "Midnight Plum"
+        }
     }
 
-    // Spacing, radii
+    static let storageKey = "blThemeChoice"
+
+    /// Case and spacing insensitive: "midnight plum", "MidnightPlum" and "midnightplum" all match.
+    static func named(_ text: String) -> Theme? {
+        let wanted = LaunchArgs.normalized(text)
+        return allCases.first { LaunchArgs.normalized($0.rawValue) == wanted || LaunchArgs.normalized($0.title) == wanted }
+    }
+
+    /// The theme of this process. The launch argument `-theme <name>` wins, then the saved choice, then the first theme.
+    static var active: Theme = launchChoice() ?? saved() ?? .voltage
+
+    private static func launchChoice() -> Theme? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(where: { $0.lowercased() == "-theme" }), i + 1 < args.count else { return nil }
+        // A name may be written as two words ("Midnight Plum" in quotes arrives as one argument, unquoted as two).
+        var words = [args[i + 1]]
+        if i + 2 < args.count, !args[i + 2].hasPrefix("-") { words.append(args[i + 2]) }
+        return named(words.joined(separator: " ")) ?? named(words[0])
+    }
+
+    private static func saved() -> Theme? {
+        UserDefaults.standard.string(forKey: storageKey).flatMap(named)
+    }
+
+    // MARK: Data
+
+    var light: ThemePalette {
+        switch self {
+        case .voltage:
+            return ThemePalette(
+                background: 0xF2F4F8, surface: 0xFFFFFF, surfaceElevated: 0xFFFFFF,
+                separator: 0xD5DAE3, separatorHighContrast: 0x6B7385,
+                textPrimary: 0x0B0C10, textSecondary: 0x4A5160, textSecondaryHighContrast: 0x0B0C10,
+                accent: 0x0B0C10, onAccent: 0xC8FF00,
+                swimInk: 0x0A5C9E, swimFill: 0x1E8FE8, bikeInk: 0xA83F00, bikeFill: 0xC84A00, runInk: 0xC2185B, runFill: 0xE0306F,
+                success: 0x0F6B3A, warning: 0x9A4A00, destructive: 0xC0262D)
+        case .tideline:
+            return ThemePalette(
+                background: 0xE8EDF1, surface: 0xF8FAFB, surfaceElevated: 0xFFFFFF,
+                separator: 0xC9D3DB, separatorHighContrast: 0x5B6B78,
+                textPrimary: 0x0E1A22, textSecondary: 0x435360, textSecondaryHighContrast: 0x0E1A22,
+                accent: 0x0A5568, onAccent: 0xFFFFFF,
+                swimInk: 0x0A5FA5, swimFill: 0x1F7FD0, bikeInk: 0x8A4F00, bikeFill: 0xB36A00, runInk: 0xA3265B, runFill: 0xBF3070,
+                success: 0x1B6B3F, warning: 0x914A00, destructive: 0xB3261E)
+        case .midnightPlum:
+            return ThemePalette(
+                background: 0xF1EEF6, surface: 0xFBFAFD, surfaceElevated: 0xFFFFFF,
+                separator: 0xCFC8DB, separatorHighContrast: 0x6F6580,
+                textPrimary: 0x1A1423, textSecondary: 0x5A5068, textSecondaryHighContrast: 0x1A1423,
+                accent: 0x4A2A82, onAccent: 0xF6F1FF,
+                swimInk: 0x0D5F96, swimFill: 0x1F7DC0, bikeInk: 0x7A5200, bikeFill: 0xB07800, runInk: 0x0A6A3A, runFill: 0x12875F,
+                success: 0x1E6B45, warning: 0x94430F, destructive: 0xB3261E)
+        }
+    }
+
+    var dark: ThemePalette {
+        switch self {
+        case .voltage:
+            return ThemePalette(
+                background: 0x0B0C10, surface: 0x15171D, surfaceElevated: 0x20232B,
+                separator: 0x2A2E38, separatorHighContrast: 0x8A93A6,
+                textPrimary: 0xF4F6FA, textSecondary: 0xA0A8B8, textSecondaryHighContrast: 0xF4F6FA,
+                accent: 0xC8FF00, onAccent: 0x0B0C10,
+                swimInk: 0x5CC8FF, swimFill: 0x2DB4FF, bikeInk: 0xFF9A3D, bikeFill: 0xFF8A1F, runInk: 0xFF6BA3, runFill: 0xFF3D86,
+                success: 0x4FE08A, warning: 0xFFB02E, destructive: 0xFF6B63)
+        case .tideline:
+            return ThemePalette(
+                background: 0x0D1317, surface: 0x151C22, surfaceElevated: 0x1E272F,
+                separator: 0x2B363F, separatorHighContrast: 0x8796A3,
+                textPrimary: 0xEAF0F4, textSecondary: 0x9DAAB6, textSecondaryHighContrast: 0xEAF0F4,
+                accent: 0x7FD3E0, onAccent: 0x0D1317,
+                swimInk: 0x6BC1FF, swimFill: 0x3AA3F0, bikeInk: 0xFFC25A, bikeFill: 0xF2A93B, runInk: 0xFF8FA8, runFill: 0xF0688A,
+                success: 0x5FD68D, warning: 0xF5A94A, destructive: 0xFF7A70)
+        case .midnightPlum:
+            return ThemePalette(
+                background: 0x140F1A, surface: 0x1D1625, surfaceElevated: 0x281F32,
+                separator: 0x3A2F47, separatorHighContrast: 0x9A8EAD,
+                textPrimary: 0xF1ECF6, textSecondary: 0xB1A6BE, textSecondaryHighContrast: 0xF1ECF6,
+                accent: 0xCDA8F5, onAccent: 0x140F1A,
+                swimInk: 0x86C8F5, swimFill: 0x3C9BE0, bikeInk: 0xF4C45A, bikeFill: 0xE3A62C, runInk: 0x5FD3A8, runFill: 0x2FB88A,
+                success: 0x6FD09A, warning: 0xF2A650, destructive: 0xF47B72)
+        }
+    }
+
+    var player: ThemePlayerPalette {
+        let d = dark
+        return ThemePlayerPalette(textPrimary: d.textPrimary, textSecondary: d.textSecondary, accent: d.accent, onAccent: d.onAccent, plate: d.surfaceElevated)
+    }
+
+    var shape: ThemeShape {
+        switch self {
+        case .voltage:
+            return ThemeShape(card: 12, chip: 6, button: 10, sheet: 24, block: 2, plate: 18,
+                              pillPrimary: true, capsuleChip: false, signatureTick: 0xC8FF00, editorialDetails: false)
+        case .tideline:
+            return ThemeShape(card: 16, chip: 10, button: 12, sheet: 28, block: 3, plate: 22,
+                              pillPrimary: false, capsuleChip: false, signatureTick: nil, editorialDetails: false)
+        case .midnightPlum:
+            return ThemeShape(card: 18, chip: 12, button: 12, sheet: 32, block: 3, plate: 24,
+                              pillPrimary: true, capsuleChip: true, signatureTick: nil, editorialDetails: true)
+        }
+    }
+
+    var type: ThemeType {
+        switch self {
+        case .voltage: return ThemeType(display: .expandedHeavy, labelUppercase: true, labelTracking: 0.6, labelSmallCaps: false)
+        case .tideline: return ThemeType(display: .expandedBold, labelUppercase: false, labelTracking: 0.3, labelSmallCaps: true)
+        case .midnightPlum: return ThemeType(display: .serif, labelUppercase: false, labelTracking: 0.6, labelSmallCaps: true)
+        }
+    }
+}
+
+/// Saved choice and live updates. Changing the theme redraws the whole shell (ContentView keys its content on `theme`).
+@MainActor
+final class ThemeStore: ObservableObject {
+    static let shared = ThemeStore()
+    @Published var theme: Theme = Theme.active {
+        didSet {
+            guard theme != oldValue else { return }
+            Theme.active = theme
+            UserDefaults.standard.set(theme.rawValue, forKey: Theme.storageKey)
+        }
+    }
+    private init() {}
+}
+
+// MARK: Tokens
+
+/// Design tokens (docs/design/brickline-design.md section 2). Every value resolves from the active theme.
+enum BL {
+    // Surfaces
+    static var background: Color { color(\.background) }
+    static var surface: Color { color(\.surface) }
+    static var surfaceElevated: Color { color(\.surfaceElevated) }
+    static var separator: Color { color(\.separator, highContrast: \.separatorHighContrast) }
+
+    // Text and accent
+    static var textPrimary: Color { color(\.textPrimary) }
+    static var textSecondary: Color { color(\.textSecondary, highContrast: \.textSecondaryHighContrast) }
+    static var accent: Color { color(\.accent) }
+    static var onAccent: Color { color(\.onAccent) }
+
+    // Sport
+    static var swimInk: Color { color(\.swimInk) }
+    static var swimFill: Color { color(\.swimFill) }
+    static var bikeInk: Color { color(\.bikeInk) }
+    static var bikeFill: Color { color(\.bikeFill) }
+    static var runInk: Color { color(\.runInk) }
+    static var runFill: Color { color(\.runFill) }
+
+    // Status (warning is text only)
+    static var success: Color { color(\.success) }
+    static var warning: Color { color(\.warning) }
+    static var destructive: Color { color(\.destructive) }
+
+    /// The signature mark of a theme, when it has one.
+    static var signature: Color? { Theme.active.shape.signatureTick.map { Color(uiColor: UIColor(hex: $0)) } }
+
+    // The player is always true black and always uses the dark tokens.
+    static var playerBackground: Color { Color.black }
+    enum Player {
+        private static var p: ThemePlayerPalette { Theme.active.player }
+        private static var d: ThemePalette { Theme.active.dark }
+        private static func c(_ hex: UInt32) -> Color { Color(uiColor: UIColor(hex: hex)) }
+        static var textPrimary: Color { c(p.textPrimary) }
+        static var textSecondary: Color { c(p.textSecondary) }
+        static var accent: Color { c(p.accent) }
+        static var onAccent: Color { c(p.onAccent) }
+        static var plate: Color { c(p.plate) }
+        static var swimFill: Color { c(d.swimFill) }
+        static var bikeFill: Color { c(d.bikeFill) }
+        static var runFill: Color { c(d.runFill) }
+        static var swimInk: Color { c(d.swimInk) }
+        static var bikeInk: Color { c(d.bikeInk) }
+        static var runInk: Color { c(d.runInk) }
+    }
+
+    // Spacing
     enum Space {
         static let xs: CGFloat = 4, s: CGFloat = 8, m: CGFloat = 12, l: CGFloat = 16, xl: CGFloat = 24, xxl: CGFloat = 32, xxxl: CGFloat = 48
         static let gutter: CGFloat = 20
@@ -53,8 +242,24 @@ enum BL {
         static let cardGap: CGFloat = 12
         static let sectionGap: CGFloat = 24
     }
+
+    // Radii come from the active theme.
     enum Radius {
-        static let card: CGFloat = 14, chip: CGFloat = 8, button: CGFloat = 8, sheet: CGFloat = 28, block: CGFloat = 2, plate: CGFloat = 20
+        static var card: CGFloat { Theme.active.shape.card }
+        /// Large cards (the hero tiles) sit a little rounder than a plain card.
+        static var largeCard: CGFloat { Theme.active.shape.card + 4 }
+        static var chip: CGFloat { Theme.active.shape.chip }
+        static var button: CGFloat { Theme.active.shape.button }
+        /// Radius of the single primary action: a full height pill where the theme asks for it.
+        static var primaryButton: CGFloat { Theme.active.shape.pillPrimary ? 25 : Theme.active.shape.button }
+        static var sheet: CGFloat { Theme.active.shape.sheet }
+        static var block: CGFloat { Theme.active.shape.block }
+        static var plate: CGFloat { Theme.active.shape.plate }
+    }
+
+    /// Shape of a sport chip.
+    static var chipShape: AnyShape {
+        Theme.active.shape.capsuleChip ? AnyShape(Capsule()) : AnyShape(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
     }
 
     /// Card edge width: hairline normally, 1 pt under Increase Contrast (spec section 6).
@@ -62,13 +267,12 @@ enum BL {
         contrast == .increased ? 1 : 0.5
     }
 
-    private static func dynamic(_ light: UInt32, _ dark: UInt32, highContrastLight: UInt32? = nil, highContrastDark: UInt32? = nil) -> Color {
-        Color(uiColor: UIColor { traits in
-            let isDark = traits.userInterfaceStyle == .dark
-            let high = traits.accessibilityContrast == .high
-            if high, isDark, let hc = highContrastDark { return UIColor(hex: hc) }
-            if high, !isDark, let hc = highContrastLight { return UIColor(hex: hc) }
-            return UIColor(hex: isDark ? dark : light)
+    private static func color(_ kp: KeyPath<ThemePalette, UInt32>, highContrast: KeyPath<ThemePalette, UInt32>? = nil) -> Color {
+        let light = Theme.active.light, dark = Theme.active.dark
+        return Color(uiColor: UIColor { traits in
+            let p = traits.userInterfaceStyle == .dark ? dark : light
+            if traits.accessibilityContrast == .high, let hc = highContrast { return UIColor(hex: p[keyPath: hc]) }
+            return UIColor(hex: p[keyPath: kp])
         })
     }
 }
@@ -79,20 +283,90 @@ extension UIColor {
     }
 }
 
-/// Typography (section 3): SF Pro text styles only; expanded width is reserved for countdowns.
+extension Color {
+    /// A fixed color from 0xRRGGBB, the same in light and dark.
+    init(hex: UInt32) { self.init(uiColor: UIColor(hex: hex)) }
+}
+
+/// Typography (section 3): system fonts only. Each theme sets how loud its numerals and labels are.
 enum BLFont {
-    static let sessionName = Font.title2.weight(.semibold)
-    static let purpose = Font.title3
-    static let largeValue = Font.title.weight(.semibold).monospacedDigit()
-    static let readoutValue = Font.title3.weight(.semibold).monospacedDigit()
-    static let rowNumeral = Font.body.weight(.medium).monospacedDigit()
-    static let label = Font.footnote.weight(.semibold).lowercaseSmallCaps()
+    private static var type: ThemeType { Theme.active.type }
+
+    static var sessionName: Font {
+        switch type.display {
+        case .expandedHeavy: return Font.title2.weight(.bold)
+        case .expandedBold: return Font.title2.weight(.semibold)
+        case .serif: return Font.system(.title2, design: .serif, weight: .semibold)
+        }
+    }
+    static var purpose: Font {
+        type.display == .serif ? Font.system(.title3, design: .serif).italic() : Font.title3
+    }
+    static var largeValue: Font {
+        switch type.display {
+        case .expandedHeavy: return Font.title.weight(.bold).monospacedDigit()
+        case .expandedBold: return Font.title.weight(.semibold).monospacedDigit()
+        case .serif: return Font.system(.title, design: .serif, weight: .semibold).monospacedDigit()
+        }
+    }
+    static var readoutValue: Font {
+        switch type.display {
+        case .expandedHeavy: return Font.title3.weight(.bold).monospacedDigit()
+        case .expandedBold: return Font.title3.weight(.semibold).monospacedDigit()
+        case .serif: return Font.system(.title3, design: .serif, weight: .medium).monospacedDigit()
+        }
+    }
+    static var rowNumeral: Font { Font.body.weight(.medium).monospacedDigit() }
+    /// Labels. Use `.blLabel()` on a view to also get the theme's letter case and tracking.
+    static var label: Font {
+        let base = Font.footnote.weight(type.labelUppercase ? .heavy : .semibold)
+        return type.labelSmallCaps ? base.lowercaseSmallCaps() : base
+    }
     /// Units keep their case: m is meters, M is not. Small caps are for labels and words only.
-    static let unit = Font.footnote.weight(.semibold)
-    static let meta = Font.subheadline
-    static let arcCountdown = Font.title.weight(.semibold).width(.expanded).monospacedDigit()
-    static let labMono = Font.footnote.monospaced()
-    static func hero(_ size: CGFloat) -> Font { Font.system(size: size, weight: .semibold).width(.expanded).monospacedDigit() }
+    static var unit: Font { Font.footnote.weight(.semibold) }
+    static var meta: Font { Font.subheadline }
+    static var arcCountdown: Font {
+        switch type.display {
+        case .expandedHeavy: return Font.title.weight(.heavy).width(.expanded).monospacedDigit()
+        case .expandedBold: return Font.title.weight(.bold).width(.expanded).monospacedDigit()
+        case .serif: return Font.system(.title, design: .rounded, weight: .heavy).monospacedDigit()
+        }
+    }
+    static var labMono: Font { Font.footnote.monospaced() }
+    static func hero(_ size: CGFloat) -> Font {
+        switch type.display {
+        case .expandedHeavy: return Font.system(size: size, weight: .heavy).width(.expanded).monospacedDigit()
+        case .expandedBold: return Font.system(size: size, weight: .bold).width(.expanded).monospacedDigit()
+        case .serif: return Font.system(size: size, weight: .semibold, design: .serif).monospacedDigit()
+        }
+    }
+    static var labelUppercase: Bool { type.labelUppercase }
+    static var labelTracking: CGFloat { type.labelTracking }
+}
+
+/// Section kickers and small labels: the theme's font, letter case and tracking.
+struct BLLabelStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(BLFont.label)
+            .textCase(BLFont.labelUppercase ? .uppercase : nil)
+            .tracking(BLFont.labelTracking)
+    }
+}
+
+/// A short accent tick on the leading edge, for themes that have a signature (Voltage). Nothing for the others.
+struct SignatureTick: ViewModifier {
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .leading) {
+            if let tick = BL.signature {
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                    .fill(tick)
+                    .frame(width: 3)
+                    .padding(.vertical, BL.Space.l)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
 }
 
 /// Card surface: solid. Light cards get a hairline; dark cards rely on being lighter than the background,
@@ -113,6 +387,13 @@ struct CardBackground: ViewModifier {
                         .strokeBorder(BL.separator, lineWidth: BL.edgeWidth(contrast))
                 }
             }
+            .overlay(alignment: .top) {
+                // Midnight Plum: a 0.5 pt lit edge along the top of dark cards.
+                if scheme == .dark, Theme.active.shape.editorialDetails {
+                    Rectangle().fill(BL.separator).frame(height: 0.5).padding(.horizontal, radius * 0.6)
+                        .accessibilityHidden(true)
+                }
+            }
     }
 }
 
@@ -120,6 +401,10 @@ extension View {
     func card() -> some View { modifier(CardBackground()) }
     /// Card surface without the default padding, for components that pad themselves.
     func cardSurface(radius: CGFloat = BL.Radius.card) -> some View { modifier(CardBackground(radius: radius, padded: false)) }
+    /// Label look of the active theme (font, letter case, tracking).
+    func blLabel() -> some View { modifier(BLLabelStyle()) }
+    /// Leading accent tick of themes that have one.
+    func signatureTick() -> some View { modifier(SignatureTick()) }
 }
 
 /// Motion that respects Reduce Motion (section 7).

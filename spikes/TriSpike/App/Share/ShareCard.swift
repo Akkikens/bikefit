@@ -111,16 +111,18 @@ struct ShareCardView: View {
 
     static let size = CGSize(width: 360, height: 450)
 
-    private var background: Color { style == .dark ? Color(red: 0.07, green: 0.07, blue: 0.08) : Color(red: 0.96, green: 0.95, blue: 0.93) }
-    private var ink: Color { style == .dark ? Color(red: 0.95, green: 0.94, blue: 0.92) : Color(red: 0.11, green: 0.11, blue: 0.12) }
-    private var quiet: Color { style == .dark ? Color(red: 0.70, green: 0.69, blue: 0.66) : Color(red: 0.30, green: 0.31, blue: 0.34) }
-    private var line: Color { style == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.16) }
+    /// The card takes its colors from the active theme, in the light or dark palette the style names.
+    private var palette: ThemePalette { style == .dark ? Theme.active.dark : Theme.active.light }
+    private var background: Color { Color(hex: palette.background) }
+    private var ink: Color { Color(hex: palette.textPrimary) }
+    private var quiet: Color { Color(hex: palette.textSecondary) }
+    private var line: Color { Color(hex: palette.separatorHighContrast).opacity(0.45) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(ShareCardData.wordmark.uppercased())
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .font(.system(size: 15, weight: .heavy))
                     .tracking(3)
                     .foregroundStyle(ink)
                 Spacer()
@@ -144,8 +146,7 @@ struct ShareCardView: View {
 
             HStack(alignment: .lastTextBaseline, spacing: 8) {
                 Text(data.bigValue)
-                    .font(.system(size: 84, weight: .bold, design: .rounded))
-                    .monospacedDigit()
+                    .font(BLFont.hero(84))
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
                     .foregroundStyle(ink)
@@ -224,7 +225,7 @@ struct ShareCardButton: View {
                     .font(.footnote).foregroundStyle(BL.textSecondary)
             }
         }
-        .task(id: "\(data.accessibilityLabel)|\(style.rawValue)") {
+        .task(id: "\(data.accessibilityLabel)|\(style.rawValue)|\(Theme.active.rawValue)") {
             image = ShareCardRenderer.image(data, style: style)
         }
     }
