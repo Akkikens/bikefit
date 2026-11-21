@@ -31,6 +31,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSHealthShareUsageDescription</key>
 	<string>TriSpike reads your sleep, resting heart rate and heart rate variability to compare each night with your own usual range. It all stays on your phone.</string>
 	<key>NSHealthUpdateUsageDescription</key>

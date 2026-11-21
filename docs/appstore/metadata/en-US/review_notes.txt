@@ -1,0 +1,11 @@
+No account or sign in is needed. TriSpike makes no network requests in this version and has no third party SDKs.
+
+How to reach each feature without a watch:
+1. First launch shows an 8 screen setup. Pick any race type and a date at least 8 weeks away, choose "just my phone" on the devices screen, and finish with Start training. The Today tab then shows the first session.
+2. Open a session and tap "Start on phone" to use the phone interval player (timer, step list, voice cues). Background audio is used only so the spoken step cues keep working with the screen locked. A Live Activity shows the current step on the Lock Screen.
+3. The Health permission sheet appears during setup and again when the player first saves a workout. Read access covers sleep, resting heart rate, heart rate variability, workouts, heart rate and cycling power, used only to compare each night with the athlete's own usual range and to match finished workouts to planned sessions. Write access is for workouts recorded by the phone player only. The app works fully if the permission is declined.
+4. "Send to watch" needs a paired Apple Watch (it uses WorkoutKit) and is hidden when the setup says no Apple Watch is used. Reviewers without a watch can use "Start on phone" for the same sessions.
+5. Notifications are local only (weekly preview and recap, race window reminders) and are requested at the point of use.
+6. Methods lists every formula, source and limit, plus the safety note shown at setup.
+
+TriSpike is a training planner for sport and gives no medical advice. The three safety texts (setup acknowledgement, unwell mode line, open water card) are the only places that mention a doctor.
