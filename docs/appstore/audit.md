@@ -10,12 +10,13 @@ Audited against the source tree at the time of writing (spikes/TriSpike, committ
 | Version mismatch (project.yml 0.1, Info.plist 1.0) | `MARKETING_VERSION` set to 1.0. Bundle reports 1.0. |
 | Export compliance prompt on every upload | `ITSAppUsesNonExemptEncryption = false` added. |
 | No listing text, no review notes, no policy pages | Drafts in `metadata/` and `site/`, with `check.py` enforcing limits, banned words, dashes and emails. |
+| Privacy and support section, Delete everything | `App/Screens/PrivacyAndDataView.swift` plus one line in `MethodsView.swift`; tests pass (see below). |
 | Screenshots | Draft frames at 1320 x 2868 in `screenshots/draft/` plus a repeatable `capture.sh`. |
 
 ## Blockers before upload (not done here)
 
-1. **In app privacy policy and support entry points are missing.** The spec lists "Methods, privacy and support screens" for 1.0. No link or screen exists in the app (nothing matches privacy or support in the Methods screen). Apple requires the privacy policy URL in App Store Connect and expects it reachable in the app for apps that handle health data (guideline 5.1.1(i), 5.1.3). Needs a small Methods section linking to the hosted pages. Not built here because it touches app UI that another session is editing.
-2. **"Delete everything" does not exist.** Annex I promises it. Build it, or the policy must not claim it.
+1. **(Built, needs a final pass) In app privacy policy and support entry points.** Added a "Privacy and your data" section to Methods with an offline privacy policy screen and, when `TSPrivacyPolicyURL` and `TSSupportURL` in Info.plist hold https addresses, web links (both empty now, so the support row is hidden until the site is live; fill them in project.yml at release). The original gap: The spec lists "Methods, privacy and support screens" for 1.0. No link or screen exists in the app (nothing matches privacy or support in the Methods screen). Apple requires the privacy policy URL in App Store Connect and expects it reachable in the app for apps that handle health data (guideline 5.1.1(i), 5.1.3). Needs a small Methods section linking to the hosted pages. Not built here because it touches app UI that another session is editing.
+2. **(Built) "Delete everything".** Erases setup, plan, completions, readiness data, settings, optional Strava Keychain item and pending notifications, then returns to setup (verified in the simulator). Covered by `DataEraserTests`. Health app data is not touched, and the dialog says so.
 3. **No site host yet.** `site/` is static HTML ready for the Vercel site, but privacy and support URLs are placeholders (`TODO_SITE_URL`) and the support contact is `[SUPPORT_EMAIL]`. The real address must not be committed to this public repo, so insert it at deploy time.
 4. **Name risk (spec section 14).** No USPTO search and no full App Store browse for "TriSpike" has been run. Fallbacks with zero exact results on 2026-11-06: Taperline, Tricadence. Do this before creating the App Store Connect record, because the name is reserved on creation.
 5. **Theme is undecided.** `docs/design/themes/` compares three looks (Voltage, Tideline, Midnight plum). The draft screenshots use whatever the working tree defaults to. Recapture with `capture.sh <app> <outdir> <theme>` after the choice. The icon is theme independent on purpose (it uses the sport colours from the tokens).
@@ -23,6 +24,10 @@ Audited against the source tree at the time of writing (spikes/TriSpike, committ
 7. **Shipping config check.** Confirm in the release archive that `TSStravaProxyBaseURL` is empty (Data Not Collected depends on it). The Lab screen is `#if DEBUG` only, which is good.
 8. **Uncommitted work by another session** (themes, appearance card, contrast tests) must land and be tested before the archive is cut.
 9. **Device checks only a person can do:** a real Apple Watch scheduling pass for WorkoutKit (spike results are in spikes/TriSpike/RESULTS.md), Live Activity on a real phone, background audio cues with the screen locked, VoiceOver and Dynamic Type passes, a fresh install through onboarding with Health permission declined, and TestFlight review.
+
+## Caveat on the in-app change
+
+`MethodsView.swift` has another session's uncommitted edits, so my one added line (`PrivacyAndDataSection()` after `glossaryLink`) is in the working tree but was not committed with them. Commit it together with their theme work. The test target currently fails to compile in the working tree because the other session's `ThemeContrastTests.swift` references palette members that do not exist yet; `DataEraserTests` was verified in an isolated copy without that file (3 of 3 pass).
 
 ## Observations that are fine
 

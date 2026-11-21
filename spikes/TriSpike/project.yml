@@ -31,6 +31,8 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [audio]
         TSStravaProxyBaseURL: ""
+        TSPrivacyPolicyURL: ""
+        TSSupportURL: ""
         CFBundleURLTypes:
           - CFBundleURLName: com.akkikens.trispike
             CFBundleURLSchemes: [trispike]

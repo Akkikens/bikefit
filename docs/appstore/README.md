@@ -19,12 +19,12 @@ Free with no revenue and no active purchase code. Data Not Collected. No third p
 
 ## What changed in the app target
 
-Only `spikes/TriSpike/project.yml` (icon setting, exempt encryption flag, version 1.0), the regenerated `App/Info.plist`, and the new `App/Assets.xcassets`. No Swift source was touched, because another session is editing the app.
+`project.yml` (icon setting, exempt encryption flag, version 1.0, empty privacy and support URL keys), the regenerated `App/Info.plist`, the new `App/Assets.xcassets`, and a Privacy and your data section in Methods (new `App/Screens/PrivacyAndDataView.swift`, `Tests/DataEraserTests.swift`, one added line in `MethodsView.swift` that is not yet committed because that file has another session's edits).
 
 ## Still needs you
 
 - Host `site/` (privacy and support URLs) and fill the `TODO_SITE_URL` values and `[SUPPORT_EMAIL]`.
 - Name search for TriSpike before creating the App Store Connect record.
 - Decide the theme, then recapture screenshots.
-- Build the in-app privacy and support links and the "Delete everything" button (or drop the promise).
+- Set `TSPrivacyPolicyURL` and `TSSupportURL` in project.yml once the site is live.
 - Create the App Store Connect record, fill the forms (accounts and sign in are yours), TestFlight, submit.

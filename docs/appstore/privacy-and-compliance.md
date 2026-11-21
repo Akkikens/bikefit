@@ -60,4 +60,4 @@ The final rating is computed by Apple from these answers. I could not run Apple'
 - Privacy policy and support URLs are required. Drafts for both are in `site/` and need a host, see README.
 - Notifications: local only, runtime permission, no Info.plist string.
 - Background modes: audio, used only for spoken step cues in the phone player (reviewer note included). Live Activities: supported (player countdown on the Lock Screen).
-- Data deletion: annex I promises a "Delete everything" button. **It does not exist in the current source** (no match in the app target), so either build it or remove the promise from the policy before submitting. See audit.md.
+- Data deletion: annex I promises a "Delete everything" button. Built in `PrivacyAndDataView.swift` (Methods, Delete everything), so the promise holds. See audit.md.

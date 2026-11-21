@@ -39,7 +39,11 @@
 	<string>TriSpike saves workouts you record with its phone player so they appear in Health.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>TSPrivacyPolicyURL</key>
+	<string></string>
 	<key>TSStravaProxyBaseURL</key>
+	<string></string>
+	<key>TSSupportURL</key>
 	<string></string>
 	<key>UIBackgroundModes</key>
 	<array>
