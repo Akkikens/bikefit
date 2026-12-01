@@ -11,6 +11,9 @@ struct ThemePalette: Equatable {
     var textPrimary, textSecondary, textSecondaryHighContrast: UInt32
     var accent, onAccent: UInt32
     var swimInk, swimFill, bikeInk, bikeFill, runInk, runFill: UInt32
+    /// Reserved hues for a brick shown as one block and for strength work. No screen draws them yet (a brick shows
+    /// each leg in its own sport color), but they are held to the same contrast rules so they are ready to use.
+    var brickInk, brickFill, strengthInk, strengthFill: UInt32
     var success, warning, destructive: UInt32
 }
 
@@ -92,6 +95,7 @@ enum Theme: String, CaseIterable, Identifiable {
                 textPrimary: 0x0B0C10, textSecondary: 0x4A5160, textSecondaryHighContrast: 0x0B0C10,
                 accent: 0x0B0C10, onAccent: 0xC8FF00,
                 swimInk: 0x0A5C9E, swimFill: 0x1E8FE8, bikeInk: 0xA83F00, bikeFill: 0xC84A00, runInk: 0xC2185B, runFill: 0xE0306F,
+                brickInk: 0x5B3FBF, brickFill: 0x7A5AE0, strengthInk: 0x0B6B66, strengthFill: 0x12877F,
                 success: 0x0F6B3A, warning: 0x9A4A00, destructive: 0xC0262D)
         case .tideline:
             return ThemePalette(
@@ -100,6 +104,7 @@ enum Theme: String, CaseIterable, Identifiable {
                 textPrimary: 0x0E1A22, textSecondary: 0x435360, textSecondaryHighContrast: 0x0E1A22,
                 accent: 0x0A5568, onAccent: 0xFFFFFF,
                 swimInk: 0x0A5FA5, swimFill: 0x1F7FD0, bikeInk: 0x8A4F00, bikeFill: 0xB36A00, runInk: 0xA3265B, runFill: 0xBF3070,
+                brickInk: 0x5A3EA6, brickFill: 0x7557C7, strengthInk: 0x4F5B1A, strengthFill: 0x6B7A22,
                 success: 0x1B6B3F, warning: 0x914A00, destructive: 0xB3261E)
         case .midnightPlum:
             return ThemePalette(
@@ -108,6 +113,7 @@ enum Theme: String, CaseIterable, Identifiable {
                 textPrimary: 0x1A1423, textSecondary: 0x5A5068, textSecondaryHighContrast: 0x1A1423,
                 accent: 0x4A2A82, onAccent: 0xF6F1FF,
                 swimInk: 0x0D5F96, swimFill: 0x1F7DC0, bikeInk: 0x7A5200, bikeFill: 0xB07800, runInk: 0x0A6A3A, runFill: 0x12875F,
+                brickInk: 0xA02A55, brickFill: 0xC23A6C, strengthInk: 0x4A5560, strengthFill: 0x667380,
                 success: 0x1E6B45, warning: 0x94430F, destructive: 0xB3261E)
         }
     }
@@ -121,6 +127,7 @@ enum Theme: String, CaseIterable, Identifiable {
                 textPrimary: 0xF4F6FA, textSecondary: 0xA0A8B8, textSecondaryHighContrast: 0xF4F6FA,
                 accent: 0xC8FF00, onAccent: 0x0B0C10,
                 swimInk: 0x5CC8FF, swimFill: 0x2DB4FF, bikeInk: 0xFF9A3D, bikeFill: 0xFF8A1F, runInk: 0xFF6BA3, runFill: 0xFF3D86,
+                brickInk: 0xB79CFF, brickFill: 0x9B7BFF, strengthInk: 0x4FE0D2, strengthFill: 0x1FC7B8,
                 success: 0x4FE08A, warning: 0xFFB02E, destructive: 0xFF6B63)
         case .tideline:
             return ThemePalette(
@@ -129,6 +136,7 @@ enum Theme: String, CaseIterable, Identifiable {
                 textPrimary: 0xEAF0F4, textSecondary: 0x9DAAB6, textSecondaryHighContrast: 0xEAF0F4,
                 accent: 0x7FD3E0, onAccent: 0x0D1317,
                 swimInk: 0x6BC1FF, swimFill: 0x3AA3F0, bikeInk: 0xFFC25A, bikeFill: 0xF2A93B, runInk: 0xFF8FA8, runFill: 0xF0688A,
+                brickInk: 0xBBA6F5, brickFill: 0x9A82E8, strengthInk: 0xC9D66B, strengthFill: 0xA9B845,
                 success: 0x5FD68D, warning: 0xF5A94A, destructive: 0xFF7A70)
         case .midnightPlum:
             return ThemePalette(
@@ -137,6 +145,7 @@ enum Theme: String, CaseIterable, Identifiable {
                 textPrimary: 0xF1ECF6, textSecondary: 0xB1A6BE, textSecondaryHighContrast: 0xF1ECF6,
                 accent: 0xCDA8F5, onAccent: 0x140F1A,
                 swimInk: 0x86C8F5, swimFill: 0x3C9BE0, bikeInk: 0xF4C45A, bikeFill: 0xE3A62C, runInk: 0x5FD3A8, runFill: 0x2FB88A,
+                brickInk: 0xFF9DB8, brickFill: 0xEE6E93, strengthInk: 0xB8C4CF, strengthFill: 0x8C9AA8,
                 success: 0x6FD09A, warning: 0xF2A650, destructive: 0xF47B72)
         }
     }
