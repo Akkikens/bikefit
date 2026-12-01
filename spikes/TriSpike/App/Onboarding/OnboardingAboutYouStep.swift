@@ -54,7 +54,19 @@ struct OnboardingAboutYouStep: View {
                     hoursButton(symbol: "minus", label: "Fewer hours", delta: -1)
                     hoursButton(symbol: "plus", label: "More hours", delta: 1)
                 }
-                .accessibilityElement(children: .contain)
+                // One adjustable control for VoiceOver, like a system stepper: swipe up for more, down for fewer.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Hours you can train each week")
+                .accessibilityValue("\(setup.data.hoursPerWeek) hours per week")
+                .accessibilityHint("Swipe up or down to change. Plans run from \(HoursStepper.range.lowerBound) to \(HoursStepper.range.upperBound) hours.")
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: setup.data.hoursPerWeek = HoursStepper.stepped(setup.data.hoursPerWeek, by: 1)
+                    case .decrement: setup.data.hoursPerWeek = HoursStepper.stepped(setup.data.hoursPerWeek, by: -1)
+                    @unknown default: break
+                    }
+                }
+                .sensoryFeedback(.selection, trigger: setup.data.hoursPerWeek)
                 Text(hoursNote)
                     .font(.subheadline)
                     .foregroundStyle(BL.textSecondary)
@@ -70,7 +82,7 @@ struct OnboardingAboutYouStep: View {
     /// A 44 pt button that changes the weekly hours by one, inside the 3 to 16 range.
     private func hoursButton(symbol: String, label: String, delta: Int) -> some View {
         let next = setup.data.hoursPerWeek + delta
-        let allowed = (3...16).contains(next)
+        let allowed = HoursStepper.range.contains(next)
         return Button {
             if allowed { setup.data.hoursPerWeek = next }
         } label: {
@@ -82,7 +94,7 @@ struct OnboardingAboutYouStep: View {
                 .overlay(RoundedRectangle(cornerRadius: BL.Radius.chip, style: .continuous).strokeBorder(BL.separator, lineWidth: 1))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle(scale: 0.94, haptic: false))
         .disabled(!allowed)
         .accessibilityLabel(label)
         .accessibilityValue("\(setup.data.hoursPerWeek) hours per week")
@@ -153,5 +165,15 @@ struct OnboardingAboutYouStep: View {
         } else {
             setup.data.poolDays.insert(day)
         }
+    }
+}
+
+/// The weekly hours control as plain values: the range a plan can be built for and one step inside it.
+enum HoursStepper {
+    static let range = 3...16
+
+    /// The hours after one step up or down. A step past either end stays at the end.
+    static func stepped(_ hours: Int, by delta: Int) -> Int {
+        min(range.upperBound, max(range.lowerBound, hours + delta))
     }
 }

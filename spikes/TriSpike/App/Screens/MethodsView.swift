@@ -82,6 +82,7 @@ struct MethodsView: View {
                 .padding(.top, BL.Space.s)
                 .padding(.bottom, BL.Space.l)
             }
+            .remembersScroll("learn")
             .background(BL.background.ignoresSafeArea())
             .bottomEdgeSolid()
             .toolbar(.hidden, for: .navigationBar)

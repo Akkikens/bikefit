@@ -84,7 +84,9 @@ struct OBChoiceCard<Content: View>: View {
             }
             .contentShape(RoundedRectangle(cornerRadius: BL.Radius.card, style: .continuous))
         }
-        .buttonStyle(.plain)
+        // The card sinks a little under the finger and ticks once when it becomes the chosen one.
+        .buttonStyle(PressScaleStyle(scale: 0.98, haptic: false))
+        .sensoryFeedback(.selection, trigger: selected) { _, now in now }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }

@@ -20,7 +20,12 @@ struct AppearanceCard: View {
 
     private func row(_ theme: Theme) -> some View {
         let selected = themes.theme == theme
-        return Button { themes.theme = theme } label: {
+        return Button {
+            guard themes.theme != theme else { return }
+            // The shell is rebuilt for the new colors. The screen keeps its place.
+            ScrollMemory.shared.holdForRebuild()
+            themes.theme = theme
+        } label: {
             HStack(spacing: BL.Space.m) {
                 ThemeSwatch(theme: theme)
                 Text(theme.title)
@@ -35,7 +40,8 @@ struct AppearanceCard: View {
             .frame(minHeight: 56)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle(scale: 0.98, haptic: false))
+        .sensoryFeedback(.selection, trigger: selected) { _, now in now }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(theme.title)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : [.isButton])

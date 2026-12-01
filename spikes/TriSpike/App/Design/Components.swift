@@ -164,6 +164,27 @@ struct ReasonLine: View {
 
 // MARK: Buttons
 
+/// How a button answers a finger: it sinks a little while held, and gives one light tap on the way down.
+/// Under Reduce Motion it does not move. The tap comes from the system's own feedback, which follows the
+/// athlete's haptics setting.
+struct PressFeel: ViewModifier {
+    var isPressed: Bool
+    var scale: CGFloat = 0.97
+    var dim: Double = 0.75
+    /// False where the control gives its own feedback (a choice card ticks when it becomes selected).
+    var haptic = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isPressed ? dim : 1)
+            .scaleEffect(isPressed && !reduceMotion ? scale : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.7), value: isPressed)
+            .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: isPressed) { _, pressed in pressed && isEnabled && haptic }
+    }
+}
+
 struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -171,7 +192,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(BL.onAccent)
             .frame(maxWidth: .infinity, minHeight: 50)
             .background(BL.accent, in: RoundedRectangle(cornerRadius: BL.Radius.primaryButton, style: .continuous))
-            .opacity(configuration.isPressed ? 0.6 : 1)
+            .modifier(PressFeel(isPressed: configuration.isPressed))
     }
 }
 
@@ -183,7 +204,16 @@ struct SecondaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 50)
             .background(BL.surface, in: RoundedRectangle(cornerRadius: BL.Radius.button, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: BL.Radius.button, style: .continuous).strokeBorder(BL.textSecondary, lineWidth: 1))
-            .opacity(configuration.isPressed ? 0.6 : 1)
+            .modifier(PressFeel(isPressed: configuration.isPressed))
+    }
+}
+
+/// For a button that draws itself (a choice card, a player button): only the press feel, nothing else.
+struct PressScaleStyle: ButtonStyle {
+    var scale: CGFloat = 0.97
+    var haptic = true
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(PressFeel(isPressed: configuration.isPressed, scale: scale, dim: 0.85, haptic: haptic))
     }
 }
 
