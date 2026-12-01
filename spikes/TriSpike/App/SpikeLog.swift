@@ -3,6 +3,7 @@ import os
 
 /// One line per observation, kept in memory, mirrored to os_log, and written to Documents/spike-results.json
 /// so results survive the session and can be shared from the app or read from the simulator container.
+/// All of that happens in Debug builds only (see `record`).
 struct SpikeEntry: Codable, Identifiable {
     var id = UUID()
     var time = Date()
@@ -18,17 +19,22 @@ final class SpikeLog: ObservableObject {
     @Published private(set) var entries: [SpikeEntry] = []
     private let logger = Logger(subsystem: "com.akkikens.trispike", category: "spike")
 
+    /// Debug builds only. A Release build keeps nothing: no entry in memory, no line in the system log, no file.
     func record(_ spike: String, _ check: String, _ result: String, pass: Bool? = nil) {
+        #if DEBUG
         let entry = SpikeEntry(spike: spike, check: check, result: result, pass: pass)
         entries.append(entry)
         let mark = pass.map { $0 ? "PASS" : "FAIL" } ?? "INFO"
         logger.log("SPIKE [\(spike, privacy: .public)] \(mark, privacy: .public) \(check, privacy: .public): \(result, privacy: .public)")
         save()
+        #endif
     }
 
     func clear() {
         entries = []
+        #if DEBUG
         save()
+        #endif
     }
 
     var fileURL: URL {

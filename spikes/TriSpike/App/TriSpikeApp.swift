@@ -26,9 +26,10 @@ struct TriSpikeApp: App {
                 .environmentObject(player)
                 .environmentObject(SpikeLog.shared)
                 .environmentObject(UserSetup.shared)
+                #if DEBUG
                 .task {
                     // Unattended run of every check that works without a watch, for the simulator and CI.
-                    if ProcessInfo.processInfo.arguments.contains("-spikeSelfTest") {
+                    if LaunchArgs.hasFlag("-spikeSelfTest") {
                         SpikeLog.shared.clear()
                         Probes.capabilityMatrix()
                         Probes.composition()
@@ -37,7 +38,7 @@ struct TriSpikeApp: App {
                     }
                     // Device run: everything except the real workouts and the locked player test, in one launch.
                     // Needs two taps on Allow (WorkoutKit scheduling, then Health).
-                    if ProcessInfo.processInfo.arguments.contains("-spikeDeviceRun") {
+                    if LaunchArgs.hasFlag("-spikeDeviceRun") {
                         SpikeLog.shared.clear()
                         Probes.capabilityMatrix()
                         Probes.composition()
@@ -47,13 +48,14 @@ struct TriSpikeApp: App {
                         SpikeLog.shared.record("selftest", "device run done", "\(SpikeLog.shared.entries.count) entries")
                     }
                     // Unattended 15 second player run: timing loop, cues, audio session, Live Activity.
-                    if ProcessInfo.processInfo.arguments.contains("-spikePlayerSmoke") {
+                    if LaunchArgs.hasFlag("-spikePlayerSmoke") {
                         SpikeLog.shared.clear()
                         await player.start(name: "Smoke", sport: .run, steps: PhonePlayer.smokeTest, smoke: true)
                         try? await Task.sleep(for: .seconds(18))
                         SpikeLog.shared.record("selftest", "player smoke done", "running=\(player.isRunning)", pass: !player.isRunning)
                     }
                 }
+                #endif
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

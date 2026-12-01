@@ -96,9 +96,18 @@ struct ContentView: View {
 // MARK: Launch arguments
 
 /// Reads launch arguments and the matching UserDefaults keys (a `-key value` launch pair registers in UserDefaults).
+/// Launch arguments are for screenshots and development. A Release build answers "not set" to every one of them,
+/// so nothing in a store build can skip setup, reset it, swap in made up data or run a spike.
 enum LaunchArgs {
+    #if DEBUG
+    static let enabled = true
+    #else
+    static let enabled = false
+    #endif
+
     /// Case insensitive presence check for a flag such as -screenPlayer.
     static func hasFlag(_ name: String) -> Bool {
+        guard enabled else { return false }
         let wanted = name.lowercased()
         return ProcessInfo.processInfo.arguments.contains { $0.lowercased() == wanted }
             || UserDefaults.standard.bool(forKey: String(name.drop(while: { $0 == "-" })))
@@ -106,6 +115,7 @@ enum LaunchArgs {
 
     /// The value after `-name`, from the launch arguments first and UserDefaults second. Nil when there is none.
     static func value(_ name: String) -> String? {
+        guard enabled else { return nil }
         let args = ProcessInfo.processInfo.arguments
         let wanted = name.lowercased()
         var raw: String?

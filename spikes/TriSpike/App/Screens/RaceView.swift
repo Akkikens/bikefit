@@ -18,7 +18,7 @@ struct RaceView: View {
     private static let t2: TimeInterval = 60
 
     /// Race morning mode starts on race day. `-raceMorning` previews it for screenshots and testing.
-    private static let previewRaceMorning = ProcessInfo.processInfo.arguments.contains("-raceMorning")
+    private static let previewRaceMorning = LaunchArgs.hasFlag("-raceMorning")
     private var isRaceMorning: Bool { (Demo.hasRace && Demo.daysToRace <= 0) || Self.previewRaceMorning }
 
     var body: some View {

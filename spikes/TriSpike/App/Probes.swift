@@ -1,3 +1,6 @@
+// The spike harness is development tooling. It is compiled into Debug builds only, so a store build carries no
+// test code and no Health request wider than the three types the purpose string names.
+#if DEBUG
 import Foundation
 import HealthKit
 import WorkoutKit
@@ -212,3 +215,4 @@ enum Probes {
         }
     }
 }
+#endif

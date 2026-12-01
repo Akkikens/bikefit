@@ -11,7 +11,7 @@ struct TodayView: View {
     @State private var confirmEase = false
     @ObservedObject private var engine = EngineAdapter.shared
     @ObservedObject private var watch = WatchSender.shared
-    @State private var path: [Session] = ProcessInfo.processInfo.arguments.contains("-screenDetail") ? (Demo.smokeSession.map { [$0] } ?? []) : []
+    @State private var path: [Session] = LaunchArgs.hasFlag("-screenDetail") ? (Demo.smokeSession.map { [$0] } ?? []) : []
     private var days: [PlanDay] { Demo.week }
 
     /// Today's sessions come from the engine's plan. A rest day has none.

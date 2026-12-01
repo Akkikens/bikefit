@@ -368,6 +368,7 @@ private struct LabGroup: Identifiable {
     var id: String { key }
 }
 
+#if DEBUG
 /// The spike harness, styled as a settings style diagnostics screen (spec section 6, Lab).
 /// Stock grouped List, mono rows, no Profiles and no sport color. Colors come from the BL tokens,
 /// so Increase Contrast raises secondary text and separators with no extra work here.
@@ -583,3 +584,4 @@ struct LabView: View {
         return fail > 0 ? "\(pass) pass, \(fail) fail" : (pass > 0 ? "\(pass) pass" : "\(rows.count) info")
     }
 }
+#endif

@@ -72,6 +72,7 @@ enum Theme: String, CaseIterable, Identifiable {
     static var active: Theme = launchChoice() ?? saved() ?? .voltage
 
     private static func launchChoice() -> Theme? {
+        guard LaunchArgs.enabled else { return nil }
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(where: { $0.lowercased() == "-theme" }), i + 1 < args.count else { return nil }
         // A name may be written as two words ("Midnight Plum" in quotes arrives as one argument, unquoted as two).

@@ -40,7 +40,7 @@ enum PrivacyLinks {
     }
 }
 
-/// Privacy policy, support and Delete everything, shown inside Methods.
+/// Privacy policy, support and Delete everything, shown in the Learn tab.
 struct PrivacyAndDataSection: View {
     @State private var confirmDelete = false
     private let policyURL = PrivacyLinks.url("TSPrivacyPolicyURL")
@@ -109,9 +109,9 @@ struct PrivacyPolicyView: View {
 
     static let sections: [(String, String)] = [
         ("The short version", "TriSpike keeps everything on your phone. It has no accounts, no ads, no analytics and no tracking, and it sends nothing anywhere."),
-        ("What it uses", "Your plan, race, settings and fitness numbers, stored on your phone. With your permission, workouts, heart rate, heart rate variability, resting heart rate, sleep and cycling power from Apple Health, used only to compare each night with your own usual range and to match finished workouts to your plan. Workouts you record with the phone player are saved back to Health with your permission."),
+        ("What it uses", "Your plan, race, settings and fitness numbers, stored on your phone. With your permission, sleep, resting heart rate and heart rate variability from Apple Health, used only to compare each night with your own usual range. Workouts you record with the phone player are saved to Health with your permission. If you send a session to your Apple Watch, it goes to the Workout app through Apple's own sync."),
         ("What it does not do", "It does not send your data anywhere, use advertising or analytics tools, build a profile, or use Health data for advertising."),
-        ("Keeping and deleting", "Your data lives in the app on your phone and in your own device backup. Delete everything in Learn and setup erases it, and so does removing the app. Data in the Health app belongs to Health and is managed there."),
+        ("Keeping and deleting", "Your data lives in the app on your phone and in your own device backup. Delete everything, under Privacy and your data in the Learn tab, erases it, and so does removing the app. Data in the Health app belongs to Health and is managed there."),
         ("Permissions", "You can change Health and notification permissions at any time in iOS Settings. The app keeps working without them. Notifications are created on your phone."),
     ]
 
