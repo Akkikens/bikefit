@@ -112,7 +112,11 @@ struct MethodsView: View {
             .card()
         }
         .confirmationDialog("Redo your setup?", isPresented: $confirmRedo, titleVisibility: .visible) {
-            Button("Start setup again", role: .destructive) { setup.reset(); ReadinessCoordinator.shared.reset(); EngineAdapter.shared.clearCompletions() }
+            Button("Start setup again", role: .destructive) {
+                setup.reset(); ReadinessCoordinator.shared.reset(); EngineAdapter.shared.clearCompletions()
+                // The old plan's workouts come off the watch, so the new plan does not sit beside them.
+                Task { await WatchSender.shared.removeEverythingFromWatch() }
+            }
             Button("Keep my setup", role: .cancel) {}
         } message: {
             Text("This clears your answers and your completed sessions, and walks you through setup again.")

@@ -354,6 +354,49 @@ final class StravaClient: ObservableObject {
         return revoked
     }
 
+    /// Delete everything: the phone forgets Strava at once, without waiting on the network, so the Keychain item,
+    /// the shared list and the Connected label are gone the moment the athlete confirms. Strava is then asked,
+    /// through the proxy, to revoke the app's access with the tokens held in memory (refreshed first when the access
+    /// token ran out; the refreshed tokens are never stored). The returned task says whether Strava confirmed.
+    @discardableResult
+    func disconnectForErase() -> Task<Bool, Never> {
+        let held = config.isEnabled ? tokens.load() : nil
+        tokens.clear()
+        log.clear()
+        problem = nil
+        isUploading = false
+        lastDisconnectRevoked = nil
+        state = config.isEnabled ? .disconnected : .off
+        let config = config, transport = transport, at = now()
+        return Task { @MainActor in
+            guard let held else { return false }
+            return await Self.revoke(held, config: config, transport: transport, now: at)
+        }
+    }
+
+    /// Asks Strava to revoke access with tokens that are no longer stored anywhere. Best effort.
+    private static func revoke(_ held: StravaTokens, config: StravaConfig, transport: StravaTransport, now: Date) async -> Bool {
+        guard let url = config.deauthorizeURL else { return false }
+        var access = held.accessToken
+        if held.needsRefresh(now: now) {
+            guard let refreshURL = config.refreshURL else { return false }
+            var refresh = URLRequest(url: refreshURL)
+            refresh.httpMethod = "POST"
+            refresh.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            refresh.setValue("application/json", forHTTPHeaderField: "Accept")
+            refresh.httpBody = try? JSONSerialization.data(withJSONObject: ["refresh_token": held.refreshToken])
+            guard let (data, response) = try? await transport.send(refresh), (200..<300).contains(response.statusCode),
+                  let fresh = parseRefresh(data, previous: held, now: now) else { return false }
+            access = fresh.accessToken
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        guard let (_, response) = try? await transport.send(request) else { return false }
+        return (200..<300).contains(response.statusCode)
+    }
+
     @discardableResult
     private func fail(_ p: StravaProblem) -> Bool {
         problem = p
@@ -383,7 +426,11 @@ final class StravaClient: ObservableObject {
             switch response.statusCode {
             case 200..<300:
                 guard let fresh = Self.parseRefresh(data, previous: current, now: now()) else { return .failure(.badResponse) }
-                guard tokens.save(fresh) else { return .failure(.storage) }
+                guard tokens.save(fresh) else {
+                    // The label follows what the Keychain really holds, so it never says Connected over nothing.
+                    state = tokens.load().map { .connected(name: $0.athleteName) } ?? .disconnected
+                    return .failure(.storage)
+                }
                 state = .connected(name: fresh.athleteName)
                 return .success(fresh.accessToken)
             case 400, 401, 403:

@@ -8,8 +8,16 @@ enum DataEraser {
         UserSetup.shared.reset()
         ReadinessCoordinator.shared.reset()
         EngineAdapter.shared.clearCompletions()
+        // Strava: the phone forgets the connection at once (Keychain, shared list, the Connected label), then Strava
+        // is asked to revoke access in the background. The Keychain is cleared directly too, in case the client was
+        // built without a proxy address.
+        StravaClient.shared.disconnectForErase()
         StravaTokenStore.keychain().clear()
         StravaUploadLog(defaults: defaults).clear()
+        // Workouts this app put on the Apple Watch schedule come off it. Finished workouts in Health are not touched.
+        Task { await WatchSender.shared.removeEverythingFromWatch() }
+        // The look goes back to the first theme now, not at the next launch.
+        ThemeStore.shared.theme = Theme.allCases[0]
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()
         center.removeAllDeliveredNotifications()

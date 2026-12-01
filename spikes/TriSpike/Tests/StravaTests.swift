@@ -287,6 +287,62 @@ final class StravaTests: XCTestCase {
         XCTAssertEqual(c.lastDisconnectRevoked, false)
     }
 
+    func testDeleteEverythingForgetsStravaAtOnceThenAsksStravaToRevoke() async throws {
+        StravaTokenStore(store: memory).save(tokens())
+        transport.replies = [.http(201, "{}"), .http(200, "{}")]
+        let c = client()
+        let shared = await c.upload(upload())
+        XCTAssertTrue(shared)
+        let revoke = c.disconnectForErase()
+        // Before any network reply: nothing is left on the phone and the label no longer says Connected.
+        XCTAssertNil(memory.data)
+        XCTAssertEqual(c.state, .disconnected)
+        XCTAssertFalse(c.hasShared(upload()))
+        let revoked = await revoke.value
+        XCTAssertTrue(revoked)
+        let req = try XCTUnwrap(transport.requests.last)
+        XCTAssertEqual(req.url?.path, "/api/strava/deauthorize")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "Authorization"), "Bearer access-A")
+        XCTAssertNil(memory.data, "nothing is written back")
+    }
+
+    func testDeleteEverythingRefreshesInMemoryOnlyWhenTheTokenRanOut() async {
+        StravaTokenStore(store: memory).save(tokens(expiresIn: 5))
+        transport.replies = [.http(200, "{\"access_token\":\"access-B\",\"refresh_token\":\"refresh-S\",\"expires_at\":1800007200}"), .http(200, "{}")]
+        let c = client()
+        let revoked = await c.disconnectForErase().value
+        XCTAssertTrue(revoked)
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/api/strava/refresh", "/api/strava/deauthorize"])
+        XCTAssertEqual(transport.requests[1].value(forHTTPHeaderField: "Authorization"), "Bearer access-B")
+        XCTAssertNil(memory.data, "the refreshed tokens are never stored")
+        XCTAssertEqual(c.state, .disconnected)
+    }
+
+    func testDeleteEverythingWithNoConnectionSendsNothing() async {
+        let c = client()
+        let revoked = await c.disconnectForErase().value
+        XCTAssertFalse(revoked)
+        XCTAssertTrue(transport.requests.isEmpty)
+        let off = client("")
+        _ = await off.disconnectForErase().value
+        XCTAssertEqual(off.state, .off)
+    }
+
+    func testAFailedSaveAfterRefreshKeepsTheLabelHonest() async {
+        StravaTokenStore(store: memory).save(tokens(expiresIn: 5))
+        transport.replies = [.http(200, "{\"access_token\":\"access-B\",\"refresh_token\":\"refresh-S\",\"expires_at\":1800007200}")]
+        let c = client()
+        memory.failWrites = true
+        let result = await c.validAccessToken()
+        XCTAssertEqual(result, .failure(.storage))
+        // The old tokens are still stored, so the phone is still connected.
+        XCTAssertEqual(c.state, .connected(name: "Sam"))
+        memory.delete()
+        transport.replies = []
+        let none = await c.validAccessToken()
+        XCTAssertEqual(none, .failure(.notConnected))
+    }
+
     func testDisconnectRefreshesAnExpiredTokenBeforeRevoking() async {
         StravaTokenStore(store: memory).save(tokens(expiresIn: 5))
         transport.replies = [.http(200, "{\"access_token\":\"access-B\",\"refresh_token\":\"refresh-S\",\"expires_at\":1800007200}"), .http(200, "{}")]

@@ -40,12 +40,18 @@ struct KeychainSecretStore: SecretStore {
         return out as? Data
     }
 
+    /// Updates the item in place when it exists and adds it when it does not. The old value is never deleted first,
+    /// so a write that fails leaves the previous tokens where they were.
     @discardableResult
     func write(_ data: Data) -> Bool {
-        delete()
-        var query = baseQuery
-        query[kSecValueData as String] = data
-        query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let changes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        let status = SecItemUpdate(baseQuery as CFDictionary, changes as CFDictionary)
+        if status == errSecSuccess { return true }
+        guard status == errSecItemNotFound else { return false }
+        let query = baseQuery.merging(changes) { _, new in new }
         return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
     }
 
