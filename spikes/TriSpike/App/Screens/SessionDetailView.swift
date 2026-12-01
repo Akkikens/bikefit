@@ -173,6 +173,7 @@ struct SessionDetailView: View {
 
     private var doneText: String {
         let minutes = session.doneMinutes ?? session.minutes
+        if session.matchedFromHealth { return "Done. Matched to a workout in Health, \(minutes) min." }
         if session.markedByHand { return "Done. You marked it done, \(minutes) min." }
         return session.endedEarly ? "Done, \(minutes) min. Ended early." : "Done, \(minutes) min."
     }

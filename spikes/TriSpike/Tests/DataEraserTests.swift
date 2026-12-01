@@ -7,7 +7,8 @@ final class DataEraserTests: XCTestCase {
     func testEraseAllRemovesStoredKeys() {
         let d = UserDefaults.standard
         let keys = ["trispike.easedweeks.v1", "brickline.completions.v1", "brickline.readiness.v1",
-                    "brickline.demo.planStart", "blThemeChoice", "trispike.strava.shared.v1", "trispike.skipped.v1"]
+                    "brickline.demo.planStart", "blThemeChoice", "trispike.strava.shared.v1", "trispike.skipped.v1",
+                    "trispike.healthmatch.ignored.v1"]
         for k in keys { d.set("x", forKey: k) }
         DataEraser.eraseAll()
         for k in keys { XCTAssertNil(d.object(forKey: k), "\(k) should be gone") }

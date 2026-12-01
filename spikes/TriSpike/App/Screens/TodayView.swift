@@ -51,6 +51,7 @@ struct TodayView: View {
             let ended = r.completed ? "" : "Ended early. "
             return ended + (r.saved ? "Saved to Health." : "Not saved to Health.")
         }
+        if session.matchedFromHealth { return "Matched to a workout in Health." }
         if session.markedByHand { return "You marked this one done." }
         return session.endedEarly ? "Ended early." : nil
     }
@@ -86,6 +87,7 @@ struct TodayView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: BL.Space.sectionGap) {
+                    yesterdayCard
                     if isRestDay {
                         restHeader
                     } else {
@@ -115,13 +117,54 @@ struct TodayView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .task { await ReadinessCoordinator.shared.refreshAndSync() }
+            .task {
+                // A workout already in Health settles its session before the athlete is asked about it.
+                await HealthMatchCoordinator.run()
+                await ReadinessCoordinator.shared.refreshAndSync()
+            }
             .navigationDestination(for: Session.self) { SessionDetailView(session: $0, playerSession: $playerSession) }
         }
     }
 
     /// Pinned only while there are buttons to press; the finished-session summary scrolls with the page.
     private var pinsActions: Bool { type.isAccessibilitySize && !isDone }
+
+    // MARK: Yesterday
+
+    /// "Did you do this?" for a session from yesterday that is neither done nor skipped. One answer settles it.
+    @ViewBuilder private var yesterdayCard: some View {
+        if let s = YesterdayPrompt.session(in: engine.model.yesterday) {
+            VStack(alignment: .leading, spacing: BL.Space.m) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Yesterday").blLabel().foregroundStyle(BL.textSecondary)
+                    HStack(spacing: BL.Space.s) {
+                        Image(systemName: s.sport.symbol()).foregroundStyle(s.sport.ink)
+                        Text(s.name).font(.body.weight(.medium)).foregroundStyle(BL.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Text("\(s.minutes) min").blLabel().foregroundStyle(BL.textSecondary)
+                    }
+                    Text(YesterdayPrompt.question)
+                        .font(.headline)
+                        .foregroundStyle(BL.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .accessibilityElement(children: .combine)
+                HStack(spacing: BL.Space.m) {
+                    Button(YesterdayPrompt.no) { engine.skip(s) }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .accessibilityHint("Marks yesterday's session skipped. You can put it back from the Week tab.")
+                    Button(YesterdayPrompt.yes) {
+                        engine.recordCompletion(of: s, minutes: s.minutes, markedByHand: true)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityHint("Marks yesterday's session done at its planned \(s.minutes) minutes")
+                }
+            }
+            .card()
+            .transition(.opacity)
+        }
+    }
 
     // MARK: Rest day
 

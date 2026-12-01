@@ -90,6 +90,8 @@ struct Session: Identifiable, Hashable {
     var endedEarly: Bool = false
     /// Done because the athlete ticked it off by hand, not because the phone player timed it.
     var markedByHand: Bool = false
+    /// Done because a workout in Health matched it.
+    var matchedFromHealth: Bool = false
 
     var minutes: Int { Int((steps.reduce(0) { $0 + $1.seconds } / 60).rounded()) }
 
@@ -147,6 +149,42 @@ struct PlanDay: Identifiable {
     var date: Date
     var sessions: [Session]
     var isToday: Bool
+}
+
+/// One week of the plan as the Week tab shows it while browsing.
+struct WeekPage {
+    /// Weeks from the current one: 0 is this week, 1 is next week, -1 was last week.
+    var offset: Int
+    var days: [PlanDay]
+    /// "Week 5 of 12", or "Base week" before the race plan starts.
+    var title: String
+    /// "7 Dec to 13 Dec".
+    var range: String
+    /// A plain line for a recovery or test week.
+    var note: String?
+    var canGoBack: Bool
+    var canGoForward: Bool
+}
+
+/// Words for browsing weeks. Plain values, so they are tested without a screen.
+enum WeekBrowse {
+    /// "This week", "Next week", "In 3 weeks", "Last week", "3 weeks ago".
+    static func relativeLabel(offset: Int) -> String {
+        switch offset {
+        case 0: return "This week"
+        case 1: return "Next week"
+        case -1: return "Last week"
+        case let n where n > 1: return "In \(n) weeks"
+        default: return "\(-offset) weeks ago"
+        }
+    }
+
+    /// "7 Dec to 13 Dec" in the athlete's own date style. Empty when a date is missing.
+    static func rangeLabel(_ first: Date?, _ last: Date?) -> String {
+        guard let first, let last else { return "" }
+        let style = Date.FormatStyle.dateTime.day().month(.abbreviated)
+        return "\(first.formatted(style)) to \(last.formatted(style))"
+    }
 }
 
 enum Phase: String, CaseIterable { case base, build, peak, taper }

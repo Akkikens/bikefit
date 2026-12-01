@@ -30,6 +30,8 @@ struct CompletionRecord: Codable, Equatable {
     var endedEarly: Bool? = nil
     /// True when the athlete ticked the session off by hand (done on a watch or without the phone). Nil for older records.
     var markedByHand: Bool? = nil
+    /// True when a workout in Health marked the session done, not a tap. Nil for older records.
+    var fromHealth: Bool? = nil
 }
 
 enum CompletionStore {
@@ -54,6 +56,15 @@ enum CompletionStore {
 /// out of the week's totals. It can be put back.
 enum SkipStore {
     private static let key = "trispike.skipped.v1"
+
+    static func load() -> Set<String> { Set(UserDefaults.standard.stringArray(forKey: key) ?? []) }
+    static func save(_ ids: Set<String>) { UserDefaults.standard.set(ids.sorted(), forKey: key) }
+    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
+}
+
+/// Sessions the athlete took back with "Not done after all". A workout in Health must not mark them done again.
+enum HealthMatchStore {
+    private static let key = "trispike.healthmatch.ignored.v1"
 
     static func load() -> Set<String> { Set(UserDefaults.standard.stringArray(forKey: key) ?? []) }
     static func save(_ ids: Set<String>) { UserDefaults.standard.set(ids.sorted(), forKey: key) }
@@ -134,6 +145,15 @@ struct EngineModel {
     var planBeginsOn: Date? = nil
     /// True when the athlete used "This feels too hard" for the week on screen.
     var weekEased = false
+    /// Position of the current week in `weekPlan`, 0 based.
+    var weekIndex = 0
+    /// Yesterday's sessions, even when yesterday was in last week. Empty before the athlete started the plan.
+    var yesterday: [Session] = []
+    /// What the weeks were built from, kept so another week can be built the same way when the athlete browses to it.
+    var completions: [String: CompletionRecord] = [:]
+    var skipped: Set<String> = []
+    var easedWeeks: Set<String> = []
+    var reasons: [String: String] = [:]
 }
 
 // MARK: Building
@@ -449,6 +469,7 @@ enum EngineBuilder {
         out.engineLevel = model.representativeLevel(for: s)
         out.endedEarly = completion?.endedEarly ?? false
         out.markedByHand = completion?.markedByHand ?? false
+        out.matchedFromHealth = completion?.fromHealth ?? false
         return out
     }
 
@@ -621,28 +642,21 @@ enum EngineBuilder {
 
         // The seven days of the current week.
         var days: [PlanDay] = []
+        var yesterday: [Session] = []
         if let wp = weekPlan, wp.weeks.indices.contains(weekIndex) {
+            let page = weekDays(plan: wp, index: weekIndex, today: today, completions: completions, skipped: skipped,
+                                easedWeeks: easedWeeks, reasons: reasons, benchmarks: bench, calendar: cal)
+            days = page.days
+            easedThisWeek = page.eased
+            for (id, session) in page.easedSessions { engineSessions[id] = session }
+            // Yesterday, for "Did you do this?". On a Monday it sits in last week. Never a day before the athlete started.
             let c = wp.resolvedCalendar(cal)
-            let week = wp.weeks[weekIndex]
-            // "This feels too hard": the sessions still to do this week come down to easy and a quarter shorter.
-            easedThisWeek = easedWeeks.contains(EaseStore.weekKey(week.startDate, calendar: c))
-            for i in 0..<7 {
-                let date = c.startOfDay(for: c.addDays(i, to: week.startDate))
-                let list = (week.days[date] ?? []).sorted { $0.id < $1.id }
-                let sessions: [Session] = list.map { original in
-                    var source = original
-                    var why = reasons[original.id]
-                    var rule: String? = nil
-                    let isSkipped = skipped.contains(original.id)
-                    if easedThisWeek, !isSkipped, EaseWeek.shouldEase(original, today: today, hasCompletion: completions[original.id] != nil, calendar: c) {
-                        source = EaseWeek.eased(original, kit: kit)
-                        engineSessions[original.id] = source
-                        why = EaseWeek.reason
-                        rule = EaseWeek.rule
-                    }
-                    return makeSession(source, plan: wp, benchmarks: bench, completion: completions[original.id], reason: why, reasonRule: rule, skipped: isSkipped)
-                }
-                days.append(PlanDay(date: date, sessions: sessions, isToday: c.isDate(date, inSameDayAs: today)))
+            let before = c.startOfDay(for: c.addDays(-1, to: today))
+            if before >= start, let index = wp.weekIndex(containing: before, calendar: c), wp.weeks.indices.contains(index) {
+                let source = index == weekIndex ? days : weekDays(
+                    plan: wp, index: index, today: today, completions: completions, skipped: skipped,
+                    easedWeeks: easedWeeks, reasons: reasons, benchmarks: bench, calendar: cal).days
+                yesterday = source.first { c.isDate($0.date, inSameDayAs: before) }?.sessions ?? []
             }
         } else {
             var monday = today
@@ -684,7 +698,68 @@ enum EngineBuilder {
             sessionsPerWeek: sessionsPerWeek, hoursPerWeek: hoursPerWeek,
             firstWeekSessions: firstWeek, firstWeekIsPartial: previewWeek?.index == 0 && (previewWeek?.sessions.count ?? 0) < 3,
             engineSessions: engineSessions, readiness: assessment, readinessEvent: pendingEvent, readinessKept: kept,
-            planBeginsOn: planBeginsOn, weekEased: easedThisWeek)
+            planBeginsOn: planBeginsOn, weekEased: easedThisWeek, weekIndex: weekIndex, yesterday: yesterday,
+            completions: completions, skipped: skipped, easedWeeks: easedWeeks, reasons: reasons)
+    }
+
+    /// The seven days of one week of a plan as the screens show them: done, skipped and eased sessions included.
+    /// `easedSessions` holds the engine sessions that "This feels too hard" replaced, by id.
+    static func weekDays(
+        plan wp: EnginePlan, index: Int, today: Date, completions: [String: CompletionRecord], skipped: Set<String>,
+        easedWeeks: Set<String>, reasons: [String: String], benchmarks bench: Benchmarks, calendar cal: Calendar
+    ) -> (days: [PlanDay], eased: Bool, easedSessions: [String: BricklinePlanKit.Session]) {
+        guard wp.weeks.indices.contains(index) else { return ([], false, [:]) }
+        let c = wp.resolvedCalendar(cal)
+        let week = wp.weeks[index]
+        // "This feels too hard": the sessions still to do this week come down to easy and a quarter shorter.
+        let eased = easedWeeks.contains(EaseStore.weekKey(week.startDate, calendar: c))
+        var replaced: [String: BricklinePlanKit.Session] = [:]
+        var days: [PlanDay] = []
+        for i in 0..<7 {
+            let date = c.startOfDay(for: c.addDays(i, to: week.startDate))
+            let list = (week.days[date] ?? []).sorted { $0.id < $1.id }
+            let sessions: [Session] = list.map { original in
+                var source = original
+                var why = reasons[original.id]
+                var rule: String? = nil
+                let isSkipped = skipped.contains(original.id)
+                if eased, !isSkipped, EaseWeek.shouldEase(original, today: today, hasCompletion: completions[original.id] != nil, calendar: c) {
+                    source = EaseWeek.eased(original, kit: kit)
+                    replaced[original.id] = source
+                    why = EaseWeek.reason
+                    rule = EaseWeek.rule
+                }
+                return makeSession(source, plan: wp, benchmarks: bench, completion: completions[original.id], reason: why, reasonRule: rule, skipped: isSkipped)
+            }
+            days.append(PlanDay(date: date, sessions: sessions, isToday: c.isDate(date, inSameDayAs: today)))
+        }
+        return (days, eased, replaced)
+    }
+
+    /// One week of the plan for the Week tab, `offset` weeks from the current one. Nil when the plan has no such week.
+    static func weekPage(_ m: EngineModel, offset: Int) -> WeekPage? {
+        guard let wp = m.weekPlan else { return offset == 0 ? WeekPage(offset: 0, days: m.week, title: "This week", range: "", note: nil, canGoBack: false, canGoForward: false) : nil }
+        let index = m.weekIndex + offset
+        guard wp.weeks.indices.contains(index) else { return nil }
+        let days = offset == 0 ? m.week : weekDays(
+            plan: wp, index: index, today: m.today, completions: m.completions, skipped: m.skipped,
+            easedWeeks: m.easedWeeks, reasons: m.reasons, benchmarks: m.benchmarks, calendar: m.calendar).days
+        let week = wp.weeks[index]
+        let title: String
+        if m.planBeginsOn != nil {
+            title = "Base week"
+        } else {
+            title = "Week \(index + 1) of \(max(1, wp.weeks.count))"
+        }
+        var note: String? = nil
+        if m.planBeginsOn == nil {
+            if week.isRecovery { note = "An easier week, so your body can catch up." }
+            else if week.isTest { note = "A test week. It sets your paces for what comes next." }
+        }
+        return WeekPage(
+            offset: offset, days: days, title: title,
+            range: WeekBrowse.rangeLabel(days.first?.date, days.last?.date), note: note,
+            canGoBack: wp.weeks.indices.contains(index - 1), canGoForward: wp.weeks.indices.contains(index + 1))
     }
 
     // MARK: Fitness
@@ -822,6 +897,9 @@ final class EngineAdapter: ObservableObject {
     @Published private(set) var completions: [String: CompletionRecord]
     @Published private(set) var easedWeeks: Set<String> = EaseStore.load()
     @Published private(set) var skipped: Set<String> = SkipStore.load()
+    /// Sessions a Health workout must not mark done again.
+    private(set) var healthIgnored: Set<String> = HealthMatchStore.load()
+    private var pageCached: (setup: SetupData, today: Date, offset: Int, completions: [String: CompletionRecord], skipped: Set<String>, eased: Set<String>, page: WeekPage)?
     private var cached: (key: Key, model: EngineModel)?
     private var readinessWatch: AnyCancellable?
 
@@ -886,6 +964,42 @@ final class EngineAdapter: ObservableObject {
         return true
     }
 
+    /// One week of the plan, `offset` weeks from this one, for browsing. The last one asked for is remembered.
+    func weekPage(offset: Int) -> WeekPage? {
+        let m = model
+        if let c = pageCached, offset != 0, c.offset == offset, c.setup == UserSetup.shared.data, c.today == m.today,
+           c.completions == completions, c.skipped == skipped, c.eased == easedWeeks {
+            return c.page
+        }
+        guard let page = EngineBuilder.weekPage(m, offset: offset) else { return nil }
+        if offset != 0 { pageCached = (UserSetup.shared.data, m.today, offset, completions, skipped, easedWeeks, page) }
+        return page
+    }
+
+    /// Marks sessions done from workouts found in Health. A session that was taken back by hand is left alone.
+    /// Returns how many were marked.
+    @discardableResult
+    func applyHealthMatches(_ workouts: [HealthWorkout]) -> Int {
+        let m = model
+        let open = (m.week.flatMap(\.sessions) + m.yesterday).filter { s in
+            guard let id = s.engineID, s.state == .planned, !healthIgnored.contains(id), let date = s.scheduledDate else { return false }
+            return m.calendar.startOfDay(for: date) <= m.today
+        }
+        var seen = Set<String>()
+        let candidates = open.compactMap { s -> WorkoutMatch.Candidate? in
+            guard let id = s.engineID, seen.insert(id).inserted, let date = s.scheduledDate else { return nil }
+            return WorkoutMatch.Candidate(id: id, sport: s.sport, date: date, plannedMinutes: s.minutes)
+        }
+        let matches = WorkoutMatch.matches(sessions: candidates, workouts: workouts, calendar: m.calendar)
+        for match in matches {
+            guard let s = open.first(where: { $0.engineID == match.sessionID }) else { continue }
+            store(CompletionRecord(
+                sessionID: match.sessionID, minutes: max(1, match.minutes), date: s.scheduledDate ?? m.today,
+                sport: s.sport.rawValue, level: s.engineLevel, endedEarly: false, markedByHand: false, fromHealth: true))
+        }
+        return matches.count
+    }
+
     private func store(_ record: CompletionRecord) {
         completions[record.sessionID] = record
         CompletionStore.save(completions)
@@ -897,6 +1011,10 @@ final class EngineAdapter: ObservableObject {
     func removeCompletion(of session: Session) {
         guard let id = session.engineID, completions.removeValue(forKey: id) != nil else { return }
         CompletionStore.save(completions)
+        // A workout for this session may still be in Health (the phone player saved one, or one marked it done).
+        // It must not mark the session done again after the athlete took it back.
+        healthIgnored.insert(id)
+        HealthMatchStore.save(healthIgnored)
     }
 
     /// Marks a session skipped: it stays on the week, crossed out, and leaves the totals. A finished session is never skipped.
@@ -916,7 +1034,13 @@ final class EngineAdapter: ObservableObject {
     /// reads this to see a change it just made (done, skipped, put back).
     func current(_ session: Session) -> Session {
         guard let id = session.engineID else { return session }
-        return model.week.flatMap(\.sessions).first { $0.engineID == id } ?? session
+        let m = model
+        if let found = (m.week.flatMap(\.sessions) + m.yesterday).first(where: { $0.engineID == id }) { return found }
+        // A session from a week the athlete browsed to.
+        if let offset = pageCached?.offset, let found = weekPage(offset: offset)?.days.flatMap(\.sessions).first(where: { $0.engineID == id }) {
+            return found
+        }
+        return session
     }
 
     func clearCompletions() {
@@ -926,6 +1050,9 @@ final class EngineAdapter: ObservableObject {
         EaseStore.clear()
         skipped = []
         SkipStore.clear()
+        healthIgnored = []
+        HealthMatchStore.clear()
+        pageCached = nil
     }
 
     /// "This feels too hard": eases what is left of the week on screen.
