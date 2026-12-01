@@ -143,6 +143,38 @@ final class DeviceConnectionTests: XCTestCase {
         for other in ["Some Other App", "AutoSleep", "Sleep Cycle", "Withings", "Fitbit", "Polar Flow", "Eight Sleep"] {
             XCTAssertNil(RecoveryGrouping.source(forSourceName: other, bundleID: "com.example.\(other.lowercased().filter(\.isLetter))"), other)
         }
+
+    /// The iPhone writes to Health under "com.apple.health" too. Its readings are not the watch's.
+    func testReadingsTheIPhoneWroteItselfAreNotTheAppleWatch() {
+        let phoneBundle = "com.apple.health.5E6F7A8B"
+        XCTAssertNil(RecoveryGrouping.source(forSourceName: "Bob", bundleID: phoneBundle, productType: "iPhone17,2"))
+        XCTAssertNil(RecoveryGrouping.source(forSourceName: "Apple Watch", bundleID: phoneBundle, productType: "iPhone16,1"),
+                     "the hardware decides, not the name")
+        XCTAssertNil(RecoveryGrouping.source(forSourceName: "Bob", bundleID: phoneBundle, productType: "iPad14,3"))
+        XCTAssertNil(RecoveryGrouping.source(forSourceName: "Bob's iPhone", bundleID: phoneBundle, productType: nil),
+                     "no hardware named, but the source is called after a phone")
+        XCTAssertEqual(RecoveryGrouping.source(forSourceName: "Bob's Apple Watch", bundleID: phoneBundle, productType: nil), .appleWatch)
+        XCTAssertEqual(RecoveryGrouping.source(forSourceName: "Bob", bundleID: phoneBundle, productType: "Watch7,1"), .appleWatch)
+        // A WHOOP or Oura app runs on the phone, so its product type is the phone. It is still that device.
+        XCTAssertEqual(RecoveryGrouping.source(forSourceName: "WHOOP", bundleID: "com.whoop.iphone", productType: "iPhone17,2"), .whoop)
+        XCTAssertEqual(RecoveryGrouping.source(forSourceName: "Oura", bundleID: "com.ouraring.oura", productType: "iPhone17,2"), .oura)
+    }
+
+    func testSleepThePhoneWroteIsNotAddedToTheWatchNight() {
+        let cal = EngineBuilder.calendar()
+        let morning = cal.date(from: DateComponents(year: 2026, month: 11, day: 10)) ?? Date()
+        let end = morning.addingTimeInterval(7 * 3600)
+        let watch = RecoverySample(kind: .sleep, start: end.addingTimeInterval(-420 * 60), end: end, value: 420,
+                                   sourceName: "Bob's Apple Watch", sourceBundleID: "com.apple.health.AAAA", productType: "Watch7,1")
+        // A different stretch, so it would add to the night if it were counted.
+        let phoneEnd = morning.addingTimeInterval(12 * 3600)
+        let phone = RecoverySample(kind: .sleep, start: phoneEnd.addingTimeInterval(-90 * 60), end: phoneEnd, value: 90,
+                                   sourceName: "Bob's iPhone", sourceBundleID: "com.apple.health.BBBB", productType: "iPhone17,2")
+        let nights = RecoveryGrouping.nights(from: [watch, phone], calendar: cal)
+        XCTAssertEqual(nights.count, 1)
+        XCTAssertEqual(nights.first?.source, .appleWatch)
+        XCTAssertEqual(nights.first?.sleepMinutes ?? 0, 420, accuracy: 0.01)
+    }
     }
 
     func testASleepAppNextToTheWatchDoesNotDoubleTheNight() {

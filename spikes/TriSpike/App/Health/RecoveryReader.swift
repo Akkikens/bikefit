@@ -50,8 +50,14 @@ protocol RecoveryReading {
 /// Turns raw samples into engine nights, one per source device and morning.
 enum RecoveryGrouping {
     /// Which engine source a Health sample belongs to, or nil when it is none of the devices TriSpike reads.
-    /// WHOOP, Oura and Garmin show up by the name or bundle identifier of the app that wrote the sample. The Apple
-    /// Watch is recognised positively: Apple's own Health source, watch hardware, or a name that says Apple Watch.
+    /// WHOOP, Oura and Garmin show up by the name or bundle identifier of the app that wrote the sample.
+    ///
+    /// The Apple Watch is decided by the hardware that took the reading when Health says what it was: a product
+    /// type starting "Watch" is the watch, and one starting "iPhone", "iPad" or "iPod" is not. That matters because
+    /// the iPhone writes its own readings under a bundle identifier starting "com.apple.health" as well (sleep from
+    /// the Sleep schedule, for one), and counting those as the watch would add the phone's sleep to the watch's night.
+    /// Only when the product type is missing does the source fall back to its bundle identifier and name, and a
+    /// source named after an iPhone or iPad is still left out.
     /// Everything else (a sleep tracking app, a scale, another band) is left out, so it can never be added to
     /// the Apple Watch's night or averaged into its usual range.
     static func source(forSourceName name: String, bundleID: String? = nil, productType: String? = nil) -> ReadinessSource? {
@@ -60,10 +66,19 @@ enum RecoveryGrouping {
         if lower.contains("whoop") || bundle.contains("whoop") { return .whoop }
         if lower.contains("oura") || bundle.contains("ouraring") || bundle.contains(".oura") { return .oura }
         if lower.contains("garmin") || bundle.contains("garmin") { return .garmin }
+        let product = (productType ?? "").lowercased()
+        if product.hasPrefix("watch") { return .appleWatch }
+        if isPhoneOrTablet(product) { return nil }
+        // No hardware named. A source called after a phone or tablet is the phone writing for itself.
+        if lower.contains("iphone") || lower.contains("ipad") { return nil }
         if bundle.hasPrefix("com.apple.health") { return .appleWatch }
-        if (productType ?? "").lowercased().hasPrefix("watch") { return .appleWatch }
         if lower.contains("apple watch") { return .appleWatch }
         return nil
+    }
+
+    /// True for a product type or name that starts like an iPhone, iPad or iPod ("iPhone17,2").
+    static func isPhoneOrTablet(_ lowercased: String) -> Bool {
+        ["iphone", "ipad", "ipod"].contains { lowercased.hasPrefix($0) }
     }
 
     /// Minutes covered by a set of stretches, counting any overlap once. Sleep stages from one device can overlap
