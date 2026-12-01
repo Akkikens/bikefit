@@ -1,30 +1,30 @@
 TriSpike builds an honest swim, bike and run plan for your triathlon and puts every session on your wrist. Free, private, no account.
 
 PICK A RACE, GET A PLAN
-Choose Sprint, Olympic or Half Iron (70.3), set your race date, then tell TriSpike how many hours a week you have and which days you can train and swim. You get the whole arc in under three minutes: this week in detail, hours per week, and the weeks set aside for checking your fitness. Change your hours or days at any time and the plan rebuilds.
+Choose Sprint, Olympic or Half Iron (70.3), set your race date, then tell TriSpike how many hours a week you have and which days you can train and swim. You get the whole arc in under three minutes: this week in detail, hours per week, and the weeks set aside for checking your fitness. Change your race, hours or days at any time and the plan rebuilds. Your finished sessions are kept.
 
 EVERY SESSION ON YOUR APPLE WATCH
 Send sessions to the Workout app on Apple Watch as real structured workouts. Pool swims arrive as sets. Run intervals carry pace range alerts. Bike intervals carry power or heart rate range alerts. Race day opens a swim, bike, run workout with automatic transitions. What your watch can do depends on its model and watchOS version, and TriSpike only offers what your watch supports.
 
 NO WATCH, NO PROBLEM
-The phone player has a big timer, the current and next step, and voice cues. It keeps going with the screen locked and shows a countdown on the Lock Screen. Use it on the bike trainer, at the pool, or alongside any tracker you wear.
+The phone player has a big timer, the current and next step, and voice cues. With the screen locked, each step change still reaches you as a notification and the Lock Screen shows a countdown. Use it on the bike trainer, at the pool, or alongside any tracker you wear. Trained without the phone? Mark the session done with one tap.
 
 A PLAN THAT ADJUSTS AND SAYS WHY
-Miss a session and the week is fixed without guilt. Every change comes with a plain sentence explaining the reason. The rules are simple and open: the Methods screen lists every formula, source and limit.
+Skip a session and it leaves the week's totals without guilt. Say a week feels too hard and the sessions you have left get easier and shorter, and you can undo it. Every change comes with a plain sentence explaining the reason. The rules are simple and open: the Learn tab explains how every range and number is set.
 
 READINESS FROM YOUR OWN NUMBERS
-With your permission, TriSpike reads sleep, resting heart rate, heart rate variability and workouts from Apple Health, including data that Apple Watch and other devices write there, and compares each night with your own usual range. It uses Health data only for training features, never for advertising, and it all stays on your phone. No device? A daily check-in works too.
+With your permission, TriSpike reads sleep, resting heart rate and heart rate variability from Apple Health, including data that Apple Watch and other devices write there, and compares each night with your own usual range. It uses Health data only for training features, never for advertising, and it all stays on your phone. No device? The plan works without it.
 
 RACE WEEK, HANDLED
-From about three weeks out you get a timeline of useful reminders, packing checklists for each discipline, pacing ranges built from your own numbers, fueling guidance for each leg (published guidance to practice in training), and a calm race morning screen. After the race, a debrief of planned versus actual splits and a prompt for your next one.
+The Race tab has a timeline of what to do in the last weeks, packing checklists for each discipline, pacing ranges built from your own numbers, fueling guidance for each leg (published guidance to practice in training), and a calm race morning screen.
 
 SHARE
-Make a share card for any workout or race, or send a plan share code to a friend or club. Both work offline.
+Make a share card for a finished session or for your race. It is made on your phone and works offline.
 
 PRIVATE BY DESIGN
 No account. No ads. No analytics. No tracking. Your plans live on your phone and nothing is sent anywhere.
 
 SAFETY
-TriSpike builds training plans for sport. It is a training tool, not medical advice. Check with a health professional before starting a new program. Open water swims are never required, and every swim has a pool option.
+TriSpike builds training plans for sport. It is a training tool, not medical advice. Check with a health professional before starting a new program. Open water swims are never required.
 
 Requires iPhone with iOS 18 or later. Apple Watch is optional.

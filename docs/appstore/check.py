@@ -12,7 +12,27 @@ DASH = "[" + chr(0x2013) + chr(0x2014) + "]"
 BANNED = ["diagnos", "treat", "doctor", "injur", "illness", "prevent", "medical grade", "clinical", "ai coach", "trainingpeaks",
           "runna", "tridot", "mottiv", "athletica", "garmin coach", "strava"]
 COMPETITOR_NOTE = "competitor names and Strava are banned in listing copy (spec section 6 and 8)"
+# Features the listing once promised that the 1.0 build does not have. Any of these phrases coming back into the
+# listing, the review notes or the site means the copy has drifted ahead of the app again (guideline 2.3.1).
+UNBUILT = ["share code", "debrief", "check-in", "check in works", "weekly preview", "recap", "race window reminder",
+           "every swim has a pool option", "cycling power", "match finished workouts", "methods screen", "8 screen"]
+# A release run (python check.py --release) also fails on any placeholder that must be filled before submission.
+RELEASE = "--release" in sys.argv
+APP = ROOT.parent.parent / "spikes" / "TriSpike" / "App"
 bad = 0
+for f in list(sorted(MD.glob("*.txt"))) + list(sorted((ROOT / "site").glob("*.html"))):
+    low = f.read_text().lower()
+    for phrase in UNBUILT:
+        if phrase in low:
+            print(f"FAIL {f.relative_to(ROOT)}: describes a feature the app does not have ('{phrase}')"); bad += 1
+    if RELEASE and ("todo" in low or "[support_email]" in low):
+        print(f"FAIL {f.relative_to(ROOT)}: placeholder left in a release run"); bad += 1
+# Buttons that do nothing are an App Completeness rejection (guideline 2.1). Cancel buttons are the one allowed case.
+if APP.is_dir():
+    for f in sorted(APP.rglob("*.swift")):
+        for n, line in enumerate(f.read_text().splitlines(), 1):
+            if re.search(r"Button\s*\{\s*\}", line) or (re.search(r"Button\(.*\)\s*\{\s*\}", line) and "role: .cancel" not in line):
+                print(f"FAIL {f.relative_to(APP.parent)}:{n}: button with an empty action"); bad += 1
 for f in sorted(MD.glob("*.txt")):
     t = f.read_text().strip()
     lim = LIMITS.get(f.name)

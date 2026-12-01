@@ -20,7 +20,7 @@ Lead with what is unique. Captions use the same banned word rules as the listing
 | 3 | 03-session | Every step, with the effort it should feel like |
 | 4 | 02-week | Your week, and your plan to race day |
 | 5 | 05-race | Race week, handled |
-| 6 | 06-connections | Works with the devices you already wear |
+| 6 | 06-connections | Reads recovery data from Apple Health |
 | 7 | 07-today-dark | Light or dark, your choice |
 
 Notes:
@@ -28,6 +28,8 @@ Notes:
 - Frame 1 should show the Send to watch button only if the capture is made with Apple Watch chosen in setup. The default capture path shows Start on phone. A frame with Send to watch (use the `-tracker` launch argument or the demo setup) is worth adding as frame 2, because every session on the Apple Watch is the headline feature.
 - Do not show real Health data, names, emails or a real race name. Capture uses demo data only.
 - No competitor logos, no device frames with other brands, no price or comparison claims.
+- Frame 6 is the Connections screen, which names WHOOP, Oura and Garmin as devices whose data arrives through Apple Health. The app has no integration with those services, so the caption must not say "works with" them. If a reviewer could read the frame as a partnership claim, leave frame 6 out of the store set; six frames are enough.
+- The capture script needs a 6.9 inch simulator (iPhone 17 Pro Max or 16 Pro Max). On 2026-12-01 this Mac had only "iPhone Duo" simulators on iOS 27.1, so the final 1320 x 2868 set cannot be recaptured here until that runtime and device are installed. The draft frames predate the Mark done, Skip, Change your answers and Send to watch changes and must be recaptured.
 - Keep the clock at 9:41 and full battery, as the script does.
 - The first three frames decide most views, so they must read at thumbnail size.
 

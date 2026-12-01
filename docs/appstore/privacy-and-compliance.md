@@ -21,7 +21,7 @@ Why it holds, and what would break it:
 ## HealthKit
 
 - Entitlement `com.apple.developer.healthkit` is on. No clinical records and no background delivery entitlement are requested.
-- Read: workouts, heart rate, heart rate variability, resting heart rate, sleep, cycling power. Share (write): workouts recorded by the phone player only.
+- Read: exactly three types, sleep, resting heart rate and heart rate variability (`RecoveryReader.swift`, `readTypes`). Share (write): workouts recorded by the phone player only. The app does not read workouts, heart rate or cycling power; if workout matching is built later, extend `readTypes`, the purpose string and every policy text together.
 - Purpose strings (Info.plist), both plain and specific:
   - Read: "TriSpike reads your sleep, resting heart rate and heart rate variability to compare each night with your own usual range. It all stays on your phone."
   - Write: "TriSpike saves workouts you record with its phone player so they appear in Health."
@@ -51,13 +51,13 @@ The final rating is computed by Apple from these answers. I could not run Apple'
 
 ## Other declarations
 
-- Content rights: no third party content. Marks used only to describe compatibility: Apple Watch, Apple Health, WorkoutKit. No other brands, no competitor names.
+- Content rights: no third party content, no logos. Marks used only to describe compatibility: Apple Watch, Apple Health, WorkoutKit. The app also names WHOOP, Oura and Garmin in setup, on the session follow card and on the Connections screen, only to say that the data those devices write to Apple Health is read from Apple Health. There is no integration with those services. The listing copy names none of them, and no competitor names appear anywhere.
 - Advertising identifier (IDFA): No.
-- Accessibility declarations: declare only what the build has been verified to support on device (for example Dynamic Type, VoiceOver, Reduce Motion, sufficient contrast). A contrast test exists in `Tests/ThemeContrastTests.swift` (uncommitted at the time of writing). The exact form fields were not checkable from here.
+- Accessibility declarations: declare only what the build has been verified to support on device (for example Dynamic Type, VoiceOver, Reduce Motion, sufficient contrast). A contrast test exists in `Tests/ThemeContrastTests.swift` and passes for all three themes in light and dark (WCAG ratios computed from the palette values; it does not test rendered screens). The exact form fields were not checkable from here.
 - Pricing: Free, all territories. No Paid Apps Agreement, no products, no StoreKit configuration (hard rule: free, no revenue).
 - Sign in required: No. Demo account: not needed.
 - EU Digital Services Act trader status: set in App Store Connect by the account holder if the app is offered in the EU. Not decided here.
 - Privacy policy and support URLs are required. Drafts for both are in `site/` and need a host, see README.
-- Notifications: local only, runtime permission, no Info.plist string.
+- Notifications: local only (the phone player's step changes), runtime permission, no Info.plist string. They use the default interruption level; no Time Sensitive entitlement is requested.
 - Background modes: audio, used only for spoken step cues in the phone player (reviewer note included). Live Activities: supported (player countdown on the Lock Screen).
-- Data deletion: annex I promises a "Delete everything" button. Built in `PrivacyAndDataView.swift` (Methods, Delete everything), so the promise holds. See audit.md.
+- Data deletion: annex I promises a "Delete everything" button. Built in `PrivacyAndDataView.swift` (Learn tab, Privacy and your data, Delete everything), so the promise holds. It also takes TriSpike's scheduled workouts off the Apple Watch and asks Strava to revoke access when a connection exists. See audit.md.
