@@ -18,6 +18,10 @@ struct RecoverySample: Equatable {
     var value: Double
     /// The name of the app or device that wrote it, as Health shows it ("Apple Watch", "WHOOP", "Oura").
     var sourceName: String
+    /// The bundle identifier of that source. Apple's own devices write as "com.apple.health" followed by an id.
+    var sourceBundleID: String? = nil
+    /// The hardware that took the reading, such as "Watch7,1". Nil when the source does not say.
+    var productType: String? = nil
 }
 
 /// What a read of Health came back with.
@@ -45,14 +49,38 @@ protocol RecoveryReading {
 
 /// Turns raw samples into engine nights, one per source device and morning.
 enum RecoveryGrouping {
-    /// Which engine source a Health sample belongs to. WHOOP, Oura and Garmin show up by the name of the app that wrote
-    /// the sample. Anything else counts as the Apple Watch, so every sample has a source and no source is pooled with another.
-    static func source(forSourceName name: String) -> ReadinessSource {
+    /// Which engine source a Health sample belongs to, or nil when it is none of the devices TriSpike reads.
+    /// WHOOP, Oura and Garmin show up by the name or bundle identifier of the app that wrote the sample. The Apple
+    /// Watch is recognised positively: Apple's own Health source, watch hardware, or a name that says Apple Watch.
+    /// Everything else (a sleep tracking app, a scale, another band) is left out, so it can never be added to
+    /// the Apple Watch's night or averaged into its usual range.
+    static func source(forSourceName name: String, bundleID: String? = nil, productType: String? = nil) -> ReadinessSource? {
         let lower = name.lowercased()
-        if lower.contains("whoop") { return .whoop }
-        if lower.contains("oura") { return .oura }
-        if lower.contains("garmin") { return .garmin }
-        return .appleWatch
+        let bundle = (bundleID ?? "").lowercased()
+        if lower.contains("whoop") || bundle.contains("whoop") { return .whoop }
+        if lower.contains("oura") || bundle.contains("ouraring") || bundle.contains(".oura") { return .oura }
+        if lower.contains("garmin") || bundle.contains("garmin") { return .garmin }
+        if bundle.hasPrefix("com.apple.health") { return .appleWatch }
+        if (productType ?? "").lowercased().hasPrefix("watch") { return .appleWatch }
+        if lower.contains("apple watch") { return .appleWatch }
+        return nil
+    }
+
+    /// Minutes covered by a set of stretches, counting any overlap once. Sleep stages from one device can overlap
+    /// (a stage written twice, or a nap inside a longer record), and adding them up would inflate the night.
+    static func coveredMinutes(_ stretches: [(start: Date, end: Date)]) -> Double {
+        var total: TimeInterval = 0
+        var open: (start: Date, end: Date)?
+        for s in stretches.filter({ $0.end > $0.start }).sorted(by: { $0.start < $1.start }) {
+            if let o = open, s.start <= o.end {
+                open = (o.start, max(o.end, s.end))
+            } else {
+                if let o = open { total += o.end.timeIntervalSince(o.start) }
+                open = s
+            }
+        }
+        if let o = open { total += o.end.timeIntervalSince(o.start) }
+        return total / 60
     }
 
     /// The morning a heart rate variability reading belongs to. Only readings taken overnight count (from 9 pm to
@@ -71,15 +99,16 @@ enum RecoveryGrouping {
         return calendar.startOfDay(for: shifted)
     }
 
-    /// Averages heart rate variability and resting heart rate, and adds up time asleep, per source and morning. A
-    /// source that reports no heart rate variability statistic (Garmin) keeps none, because the engine never uses it.
+    /// Averages heart rate variability and resting heart rate, and adds up time asleep (overlap counted once), per
+    /// source and morning. A source that reports no heart rate variability statistic (Garmin) keeps none, because the
+    /// engine never uses it. Readings from a source TriSpike does not recognise are left out.
     static func nights(from samples: [RecoverySample], calendar: Calendar) -> [ReadinessNight] {
         struct Key: Hashable { var source: ReadinessSource; var day: Date }
-        struct Bucket { var hrv: [Double] = []; var rhr: [Double] = []; var sleep: Double = 0; var hasSleep = false }
+        struct Bucket { var hrv: [Double] = []; var rhr: [Double] = []; var sleep: [(start: Date, end: Date)] = [] }
         var buckets: [Key: Bucket] = [:]
 
         for sample in samples where sample.value.isFinite && sample.value > 0 {
-            let source = source(forSourceName: sample.sourceName)
+            guard let source = source(forSourceName: sample.sourceName, bundleID: sample.sourceBundleID, productType: sample.productType) else { continue }
             switch sample.kind {
             case .hrv:
                 guard source.hrvKind != nil, let day = overnightMorning(for: sample.start, calendar: calendar) else { continue }
@@ -89,10 +118,9 @@ enum RecoveryGrouping {
                 buckets[Key(source: source, day: day), default: Bucket()].rhr.append(sample.value)
             case .sleep:
                 let day = sleepMorning(endingAt: sample.end, calendar: calendar)
-                var bucket = buckets[Key(source: source, day: day)] ?? Bucket()
-                bucket.sleep += sample.value
-                bucket.hasSleep = true
-                buckets[Key(source: source, day: day)] = bucket
+                // The stretch itself is kept, not only its length, so overlapping stretches are counted once.
+                let start = sample.end > sample.start ? sample.start : sample.end.addingTimeInterval(-sample.value * 60)
+                buckets[Key(source: source, day: day), default: Bucket()].sleep.append((start, sample.end))
             }
         }
 
@@ -100,7 +128,7 @@ enum RecoveryGrouping {
         return buckets.map { key, b in
             ReadinessNight(
                 date: key.day, source: key.source, hrvMilliseconds: mean(b.hrv), restingHeartRate: mean(b.rhr),
-                sleepMinutes: b.hasSleep ? b.sleep : nil)
+                sleepMinutes: b.sleep.isEmpty ? nil : coveredMinutes(b.sleep))
         }
         .sorted { a, b in a.date != b.date ? a.date < b.date : a.source.rawValue < b.source.rawValue }
     }
@@ -155,7 +183,8 @@ final class HealthRecoveryReader: RecoveryReading {
                 if error != nil { continuation.resume(returning: nil); return }
                 let list = (results as? [HKQuantitySample] ?? []).map {
                     RecoverySample(kind: kind, start: $0.startDate, end: $0.endDate,
-                                   value: $0.quantity.doubleValue(for: unit), sourceName: $0.sourceRevision.source.name)
+                                   value: $0.quantity.doubleValue(for: unit), sourceName: $0.sourceRevision.source.name,
+                                   sourceBundleID: $0.sourceRevision.source.bundleIdentifier, productType: $0.sourceRevision.productType)
                 }
                 continuation.resume(returning: list)
             }
@@ -174,7 +203,8 @@ final class HealthRecoveryReader: RecoveryReading {
                 if error != nil { continuation.resume(returning: nil); return }
                 let list = (results as? [HKCategorySample] ?? []).filter { asleep.contains($0.value) }.map {
                     RecoverySample(kind: .sleep, start: $0.startDate, end: $0.endDate,
-                                   value: $0.endDate.timeIntervalSince($0.startDate) / 60, sourceName: $0.sourceRevision.source.name)
+                                   value: $0.endDate.timeIntervalSince($0.startDate) / 60, sourceName: $0.sourceRevision.source.name,
+                                   sourceBundleID: $0.sourceRevision.source.bundleIdentifier, productType: $0.sourceRevision.productType)
                 }
                 continuation.resume(returning: list)
             }

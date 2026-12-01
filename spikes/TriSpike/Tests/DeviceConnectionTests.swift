@@ -131,7 +131,50 @@ final class DeviceConnectionTests: XCTestCase {
         XCTAssertEqual(RecoveryGrouping.source(forSourceName: "oura ring"), .oura)
         XCTAssertEqual(RecoveryGrouping.source(forSourceName: "Garmin Connect"), .garmin)
         XCTAssertEqual(RecoveryGrouping.source(forSourceName: "Apple Watch"), .appleWatch)
-        XCTAssertEqual(RecoveryGrouping.source(forSourceName: "Some Other App"), .appleWatch)
+        XCTAssertEqual(RecoveryGrouping.source(forSourceName: "Sam's Apple Watch"), .appleWatch)
+    }
+
+    func testTheAppleWatchIsRecognisedPositivelyAndUnknownSourcesAreLeftOut() {
+        // A watch the athlete renamed is still Apple's Health source on watch hardware.
+        XCTAssertEqual(RecoveryGrouping.source(forSourceName: "Bob", bundleID: "com.apple.health.0A1B2C3D", productType: "Watch7,1"), .appleWatch)
+        XCTAssertEqual(RecoveryGrouping.source(forSourceName: "Bob", bundleID: nil, productType: "Watch6,2"), .appleWatch)
+        XCTAssertEqual(RecoveryGrouping.source(forSourceName: "Ring", bundleID: "com.ouraring.oura"), .oura)
+        XCTAssertEqual(RecoveryGrouping.source(forSourceName: "Connect", bundleID: "com.garmin.connect.mobile"), .garmin)
+        for other in ["Some Other App", "AutoSleep", "Sleep Cycle", "Withings", "Fitbit", "Polar Flow", "Eight Sleep"] {
+            XCTAssertNil(RecoveryGrouping.source(forSourceName: other, bundleID: "com.example.\(other.lowercased().filter(\.isLetter))"), other)
+        }
+    }
+
+    func testASleepAppNextToTheWatchDoesNotDoubleTheNight() {
+        let samples = [
+            sample(.sleep, 0, daysBack: 0, 420, "Apple Watch"),
+            sample(.sleep, 0, daysBack: 0, 430, "AutoSleep"),
+            sample(.hrv, 3, daysBack: 0, 60, "Apple Watch"),
+            sample(.hrv, 3, daysBack: 0, 20, "Sleep Cycle"),
+            sample(.restingHeartRate, 12, daysBack: 0, 50, "Apple Watch"),
+            sample(.restingHeartRate, 12, daysBack: 0, 70, "Withings"),
+        ]
+        let nights = RecoveryGrouping.nights(from: samples, calendar: cal)
+        XCTAssertEqual(nights.count, 1)
+        XCTAssertEqual(nights.first?.source, .appleWatch)
+        XCTAssertEqual(nights.first?.sleepMinutes, 420)
+        XCTAssertEqual(nights.first?.hrvMilliseconds, 60)
+        XCTAssertEqual(nights.first?.restingHeartRate, 50)
+    }
+
+    func testOverlappingSleepFromOneSourceIsCountedOnce() {
+        // 0:00 to 4:00, then 3:00 to 7:00 (one hour written twice), then a separate 30 minutes: 7 h 30 min, not 8 h 30 min.
+        let samples = [
+            sample(.sleep, 0, daysBack: 0, 240, "Apple Watch"),
+            sample(.sleep, 3, daysBack: 0, 240, "Apple Watch"),
+            sample(.sleep, 8, daysBack: 0, 30, "Apple Watch"),
+        ]
+        XCTAssertEqual(RecoveryGrouping.nights(from: samples, calendar: cal).first?.sleepMinutes, 450)
+        let t = today
+        XCTAssertEqual(RecoveryGrouping.coveredMinutes([(t, t.addingTimeInterval(600)), (t.addingTimeInterval(60), t.addingTimeInterval(120))]), 10, accuracy: 0.001)
+        XCTAssertEqual(RecoveryGrouping.coveredMinutes([(t, t.addingTimeInterval(600)), (t.addingTimeInterval(600), t.addingTimeInterval(1200))]), 20, accuracy: 0.001)
+        XCTAssertEqual(RecoveryGrouping.coveredMinutes([]), 0)
+        XCTAssertEqual(RecoveryGrouping.coveredMinutes([(t, t)]), 0)
     }
 
     func testGroupingKeepsEachSourceApart() {
