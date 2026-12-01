@@ -115,7 +115,6 @@ final class PhonePlayer: ObservableObject {
         isPaused = false
         now = startDate
         epoch += 1
-        let mine = epoch
         log.record("player", "start \(name)", "\(steps.count) steps, \(Int(totalSeconds / 60)) min, ends \(timeline.sessionEnd.formatted(date: .omitted, time: .standard))")
 
         // Everything the athlete sees and hears starts now. The notification prompt and scheduling come after,
@@ -132,8 +131,9 @@ final class PhonePlayer: ObservableObject {
             let center = UNUserNotificationCenter.current()
             notificationsAllowed = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
             log.record("player", "notification authorization", "\(notificationsAllowed)", pass: notificationsAllowed)
-            // A pause, skip or stop that landed while the prompt was up has already dealt with notifications.
-            guard isRunning, !isPaused, epoch == mine else { return }
+            // Still this session, and not paused or stopped while the prompt was up (a pause schedules again on resume).
+            // A skip during the prompt found notifications not yet allowed, so the schedule is built here either way.
+            guard isRunning, !isPaused, timeline.originalStart == startDate else { return }
             await rescheduleNotifications()
         }
     }
