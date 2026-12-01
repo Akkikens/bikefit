@@ -28,9 +28,12 @@ struct TodayView: View {
         guard let r = player.lastResult, r.name == session.name, r.engineID == session.engineID else { return nil }
         return r
     }
-    /// The player result that counts as a finished session: at least a minute, and not ended without saving.
+    /// True when the player result is a real run: at least a minute, and not ended without saving.
+    private func counts(_ r: PhonePlayer.Result) -> Bool { r.recorded && r.seconds >= PhonePlayer.minimumRecordedSeconds }
+    /// The player result that counts as a finished session. It only counts while the plan still holds the completion,
+    /// so a session taken back with "Not done after all" does not stay done here.
     private var result: PhonePlayer.Result? {
-        guard let r = liveResult, r.recorded, r.seconds >= PhonePlayer.minimumRecordedSeconds else { return nil }
+        guard let r = liveResult, counts(r), session.state == .done || session.engineID == nil else { return nil }
         return r
     }
     /// Done comes from the saved completion, so it survives a relaunch, another session and a session marked done by hand.
@@ -54,7 +57,7 @@ struct TodayView: View {
 
     /// A start that did not count: stopped in the first minute, or ended without saving. The Start button stays.
     private var discardedNote: String? {
-        guard !isDone, let r = liveResult else { return nil }
+        guard !isDone, let r = liveResult, !counts(r) else { return nil }
         return r.seconds < PhonePlayer.minimumRecordedSeconds
             ? "Stopped in the first minute. Nothing was recorded."
             : "Ended without saving. Nothing was recorded."
