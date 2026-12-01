@@ -47,6 +47,18 @@ Method: the whole suite with `xcodebuild test` on the iPhone Duo simulator (iOS 
 | The iPhone's own Health readings counted as the Apple Watch | The source's product type decides when Health gives one: Watch hardware is the watch, iPhone and iPad hardware is not. Without one, a source named after an iPhone or iPad is left out. Tested, including sleep written by the phone not being added to the watch's night. Not checked against a real Health store. |
 | Keychain write path skipped in the test host | The store takes its four Security calls as values; update in place, add when missing, a failed update and a failed add are tested with stand ins. The round trip against the real Keychain is still skipped in the simulator test host. |
 
+## Added on 2026-12-01, independent check of the second round
+
+Method: a clean build and the whole suite with `xcodebuild clean test` on the iPhone Duo simulator (iOS 27.1) before any change (251 tests, 0 failures, 1 skipped, as stated above), a read of every diff of the round, new tests written to break the riskiest parts, then the suite again: 268 tests, 0 failures, 1 skipped. Each new player test was also run against the player as it was and failed there. No screen was looked at in the simulator in this check either.
+
+| Item | State |
+|---|---|
+| Not now could still start the session | The ready screen takes a moment to slide away and the count kept running under it, so Not now (or the cross) tapped in the last half second let the session start with no screen to stop it from. Closing the ready screen now stops the count and blocks the start (`ReadyGate`, tested). The slide itself was not seen running. |
+| A stop that arrived before the ticker | The stop read the step and the sport legs from the last tick. A stop landing after a boundary but before the next tick reported a finished session as ended early, and a brick stopped that way would have gone to Health as one long ride. The stop now catches up with the clock first. Tested with a brick and with a session that ran out. |
+| The start's sweep could take a newer session's notifications | A start that woke from the permission wait after its session was stopped and replaced swept every boundary notification, including the new session's. It now stands down when it is no longer the session running, and the sweep leaves this run's own requests alone. Hard to reach by hand; tested. |
+| A session opened from a browsed week named the wrong week | The session screen showed the current week and phase for a session from another week. It now names the session's own week and phase. Tested for every week of a 12 week plan. |
+| Week browsing, yesterday and workout matching under odd input | New tests walk the whole plan from several days (every day once, every session once, arrows agree with the next step), compare yesterday with the Week tab on all 84 days, and try brick legs, workouts under a minute, a workout just before midnight, two sessions on one day, and skipped, done and future sessions against workouts carrying their ids. No defect found there. |
+
 ## Blockers before upload (not done here)
 
 1. **Apple Watch pass on a real device.** Send to watch is built on the documented WorkoutKit calls, but no Apple Watch has ever been paired to a test phone (see `spikes/TriSpike/RESULTS.md`, device runs 1 and 2). Before the listing leads with the watch: pair a watch, send a run, a pool swim, a brick and the race, and check each one in the Workout app. If this cannot be done before 1.0, hide the button and rewrite the subtitle, promotional text and the watch section of the description around the phone player.
