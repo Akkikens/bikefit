@@ -86,6 +86,10 @@ struct Session: Identifiable, Hashable {
     var targetsEstimated: Bool = false
     /// Representative intensity level 1 to 5, kept for the Load history.
     var engineLevel: Int = 2
+    /// Done, but the phone player was ended before the last step.
+    var endedEarly: Bool = false
+    /// Done because the athlete ticked it off by hand, not because the phone player timed it.
+    var markedByHand: Bool = false
 
     var minutes: Int { Int((steps.reduce(0) { $0 + $1.seconds } / 60).rounded()) }
 
@@ -210,8 +214,6 @@ enum Demo {
     /// Start time of the race as "7:05" (24 hour clock), and the wake time the engine works out from it.
     static var raceStart: String { EngineBuilder.clock(model.race.startMinutes) }
     static var raceWake: String { EngineBuilder.clock(model.race.wakeMinutes) }
-    /// Time of day the session is scheduled on the watch. Scheduling is not wired yet, so this is a fixed morning time.
-    static let sessionTime = "6:30"
 
     /// Position of a season week inside its phase, derived from `phases`.
     static func phasePosition(of week: Int) -> (phase: Phase, index: Int, length: Int) {
@@ -261,7 +263,6 @@ enum Demo {
     /// Clock times as the athlete reads them. The bare strings above stay machine readable ("7:05").
     static var raceStartLabel: String { raceStart + " am" }
     static var raceWakeLabel: String { raceWake + " am" }
-    static var sessionTimeLabel: String { sessionTime + " am" }
 
     /// One line of the race plan. `daysBefore` is nil on race day.
     struct TimelineItem: Identifiable {

@@ -1,8 +1,19 @@
 import SwiftUI
 
 struct SessionDetailView: View {
-    var session: Session
+    /// The session as it was when the screen opened. The screen reads `session`, the plan's current copy.
+    private var opened: Session
     @Binding var playerSession: Session?
+    @ObservedObject private var engine = EngineAdapter.shared
+    @State private var changed = 0
+
+    init(session: Session, playerSession: Binding<Session?>) {
+        opened = session
+        _playerSession = playerSession
+    }
+
+    /// Fresh from the plan, so Mark done, Skip and their undo show at once.
+    private var session: Session { engine.current(opened) }
     /// Decides between the Apple Watch card and the "how you will follow this" card.
     @ObservedObject private var setup = UserSetup.shared
     @State private var confirmEase = false
@@ -19,6 +30,7 @@ struct SessionDetailView: View {
                         CompactJargon(term: idea, label: session.ideaLabel, font: BLFont.meta, ink: BL.textPrimary, textHeight: 20)
                     }
                     phaseLine
+                    stateLine
                     Text(session.purpose).font(BLFont.purpose).foregroundStyle(BL.textPrimary).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                     if let feel = session.feel {
@@ -76,10 +88,6 @@ struct SessionDetailView: View {
                 VStack(spacing: BL.Space.m) {
                     Button { playerSession = session } label: { Label("Start on phone", systemImage: "iphone") }
                         .buttonStyle(PrimaryButtonStyle())
-                    if session.sport == .swim && session.isOpenWater {
-                        Button { } label: { Label("Pool version", systemImage: "figure.pool.swim") }
-                            .buttonStyle(SecondaryButtonStyle())
-                    }
                 }
             }
             .padding(.horizontal, BL.Space.gutter)
@@ -96,11 +104,33 @@ struct SessionDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Move", systemImage: "calendar") {}
-                    Button("Mark done", systemImage: "checkmark.circle") {}
-                    Button("Skip", systemImage: "minus.circle", role: .destructive) {}
+                    // Only actions that do something. A session from a player test has no place in the plan.
+                    if session.engineID != nil {
+                        switch session.state {
+                        case .planned:
+                            Button("Mark done", systemImage: "checkmark.circle") {
+                                engine.recordCompletion(of: session, minutes: session.minutes, markedByHand: true)
+                                changed += 1
+                            }
+                            Button("Skip", systemImage: "minus.circle", role: .destructive) {
+                                engine.skip(session)
+                                changed += 1
+                            }
+                        case .done:
+                            Button("Not done after all", systemImage: "arrow.uturn.backward") {
+                                engine.removeCompletion(of: session)
+                                changed += 1
+                            }
+                        case .skipped:
+                            Button("Put back on the plan", systemImage: "arrow.uturn.backward") {
+                                engine.unskip(session)
+                                changed += 1
+                            }
+                        }
+                    }
                     Button("This week feels too hard", systemImage: "leaf") { confirmEase = true }
                 } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("More") }
+                .sensoryFeedback(.selection, trigger: changed)
             }
         }
     }
@@ -121,6 +151,30 @@ struct SessionDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
         }
+    }
+
+    /// Done or skipped, said plainly under the title. Nothing for a session still to do.
+    @ViewBuilder private var stateLine: some View {
+        switch session.state {
+        case .done:
+            Label(doneText, systemImage: "checkmark.circle.fill")
+                .font(BLFont.meta.weight(.medium))
+                .foregroundStyle(BL.success)
+                .fixedSize(horizontal: false, vertical: true)
+        case .skipped:
+            Label("Skipped. It is left out of this week's totals.", systemImage: "minus.circle")
+                .font(BLFont.meta)
+                .foregroundStyle(BL.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        case .planned:
+            EmptyView()
+        }
+    }
+
+    private var doneText: String {
+        let minutes = session.doneMinutes ?? session.minutes
+        if session.markedByHand { return "Done. You marked it done, \(minutes) min." }
+        return session.endedEarly ? "Done, \(minutes) min. Ended early." : "Done, \(minutes) min."
     }
 
     /// Where this session sits in the plan, with the phase name explained.

@@ -9,7 +9,6 @@ struct RaceView: View {
     /// Checklist ticks survive relaunch. One record per ticked item, keyed by list title and item text
     /// (not index) so editing or reordering a list never moves a tick onto a different item.
     @AppStorage("race.checked") private var checkedRaw = ""
-    @State private var sentToWatch = false
     /// Only people who chose Apple Watch can send the race to a watch.
     @ObservedObject private var setup = UserSetup.shared
 
@@ -387,22 +386,11 @@ struct RaceView: View {
 
     @ViewBuilder private var morningAction: some View {
         if setup.canSendToWatch {
-            VStack(spacing: BL.Space.m) {
-                if sentToWatch {
-                    Label("On your watch", systemImage: "checkmark.circle.fill")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(BL.success)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    Button {
-                        withAnimation(Motion(reduce: reduceMotion).animation(.easeOut(duration: 0.2))) { sentToWatch = true }
-                    } label: {
-                        Label("Send race to watch", systemImage: "applewatch")
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                }
+            // Start time first, so the watch shows the race at the hour it begins.
+            WatchSendControl(key: "race", title: "Send race to watch", scheduledFor: Demo.raceDate,
+                             preferredMinutes: Demo.raceModel.startMinutes) {
+                [EngineAdapter.shared.raceDayPlan()]
             }
-            .sensoryFeedback(.success, trigger: sentToWatch)
         } else {
             raceTrackingNote
         }

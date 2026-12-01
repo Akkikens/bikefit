@@ -8,9 +8,9 @@ struct TodayView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric(relativeTo: .body) private var profileHeight: CGFloat = 56
-    @State private var synced = false
     @State private var confirmEase = false
     @ObservedObject private var engine = EngineAdapter.shared
+    @ObservedObject private var watch = WatchSender.shared
     @State private var path: [Session] = ProcessInfo.processInfo.arguments.contains("-screenDetail") ? (Demo.smokeSession.map { [$0] } ?? []) : []
     private var days: [PlanDay] { Demo.week }
 
@@ -22,17 +22,50 @@ struct TodayView: View {
 
     private static let dateFormat: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEEE, MMMM d"; return f }()
 
-    /// What the phone player recorded for today's session, once it has ended.
-    private var result: PhonePlayer.Result? {
+    /// What the phone player just did with today's session, while the app stays open. Cleared by the next start,
+    /// and gone after a relaunch, so it is only used for the extras (the Health note, the Strava start time).
+    private var liveResult: PhonePlayer.Result? {
         guard let r = player.lastResult, r.name == session.name, r.engineID == session.engineID else { return nil }
         return r
     }
-    private var doneMinutes: Int? { result.map { Int(($0.seconds / 60).rounded()) } }
+    /// The player result that counts as a finished session: at least a minute, and not ended without saving.
+    private var result: PhonePlayer.Result? {
+        guard let r = liveResult, r.recorded, r.seconds >= PhonePlayer.minimumRecordedSeconds else { return nil }
+        return r
+    }
+    /// Done comes from the saved completion, so it survives a relaunch, another session and a session marked done by hand.
+    private var isDone: Bool { session.state == .done || result != nil }
+    private var doneMinutes: Int? {
+        guard isDone else { return nil }
+        if let r = result { return Int((r.seconds / 60).rounded()) }
+        return session.doneMinutes ?? session.minutes
+    }
 
     /// Plain confirmation, only claiming what actually happened: finished or ended early, and whether Health has it.
-    private var resultNote: String {
-        let ended = result?.completed == true ? "" : "Ended early. "
-        return ended + (result?.saved == true ? "Saved to Health." : "Not saved to Health.")
+    /// After a relaunch the Health outcome is no longer known, so nothing is said about it.
+    private var resultNote: String? {
+        if let r = result {
+            let ended = r.completed ? "" : "Ended early. "
+            return ended + (r.saved ? "Saved to Health." : "Not saved to Health.")
+        }
+        if session.markedByHand { return "You marked this one done." }
+        return session.endedEarly ? "Ended early." : nil
+    }
+
+    /// A start that did not count: stopped in the first minute, or ended without saving. The Start button stays.
+    private var discardedNote: String? {
+        guard !isDone, let r = liveResult else { return nil }
+        return r.seconds < PhonePlayer.minimumRecordedSeconds
+            ? "Stopped in the first minute. Nothing was recorded."
+            : "Ended without saving. Nothing was recorded."
+    }
+
+    /// "3 of 5 sessions done this week", counting what is still on the plan.
+    private var weekTally: String? {
+        let all = days.flatMap(\.sessions).filter { $0.state != .skipped }
+        guard !all.isEmpty else { return nil }
+        let done = all.filter { $0.state == .done }.count
+        return "\(done) of \(all.count) \(all.count == 1 ? "session" : "sessions") done this week"
     }
 
     /// Sessions in the week that a rule changed. The reason line on a session is the signal.
@@ -85,7 +118,7 @@ struct TodayView: View {
     }
 
     /// Pinned only while there are buttons to press; the finished-session summary scrolls with the page.
-    private var pinsActions: Bool { type.isAccessibilitySize && result == nil }
+    private var pinsActions: Bool { type.isAccessibilitySize && !isDone }
 
     // MARK: Rest day
 
@@ -165,7 +198,7 @@ struct TodayView: View {
                 SportChip(sport: session.sport, second: session.brickSecond)
                 Spacer(minLength: BL.Space.s)
                 // Swims lead with distance below, so the time is said here: the first thing to know is how long it takes.
-                if session.showsDistance && result == nil {
+                if session.showsDistance && !isDone {
                     Label("about \(session.minutes) min", systemImage: "clock")
                         .font(BLFont.meta)
                         .foregroundStyle(BL.textSecondary)
@@ -219,8 +252,8 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: BL.Space.m) {
             Button { path.append(session) } label: {
                 VStack(alignment: .leading, spacing: BL.Space.m) {
-                    ProfileView(steps: session.steps, mode: result == nil ? .structure : .state(.done), height: profileHeight, showRepeats: true)
-                    if result == nil { ProfileLegend(steps: session.steps) }
+                    ProfileView(steps: session.steps, mode: isDone ? .state(.done) : (session.state == .skipped ? .state(.skipped) : .structure), height: profileHeight, showRepeats: true)
+                    if !isDone { ProfileLegend(steps: session.steps) }
                     readouts
                 }
                 .contentShape(Rectangle())
@@ -270,49 +303,79 @@ struct TodayView: View {
     @ViewBuilder private var actions: some View {
         if let done = doneMinutes {
             VStack(alignment: .leading, spacing: BL.Space.m) {
+                Label("Done. \(done) min.", systemImage: "checkmark.circle.fill")
+                    .font(.headline)
+                    .foregroundStyle(BL.success)
+                    .accessibilityLabel("Done. \(done) minutes.")
                 ReadoutGrid(items: [
                     Readout(label: "planned", value: "\(session.minutes)", unit: "min"),
                     Readout(label: "done", value: "\(done)", unit: "min"),
                     Readout(label: "Training load", value: "\(session.loadPoints)", unit: "points", term: .load, estimated: session.loadEstimated),
                 ])
                 .card()
-                Text(resultNote)
-                    .font(.footnote)
-                    .foregroundStyle(BL.textSecondary)
+                if let note = resultNote {
+                    Text(note)
+                        .font(.footnote)
+                        .foregroundStyle(BL.textSecondary)
+                }
+                if let tally = weekTally {
+                    Text(tally + (nextLine.map { ". \($0)" } ?? "."))
+                        .font(.footnote)
+                        .foregroundStyle(BL.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let card = shareData { ShareCardButton(data: card) }
                 if let upload = stravaUpload { StravaShareButton(upload: upload) }
             }
             .transition(.opacity)
-        } else if setup.canSendToWatch {
-            watchActions
+            .sensoryFeedback(.success, trigger: result != nil) { _, now in now }
+        } else if session.state == .skipped {
+            VStack(alignment: .leading, spacing: BL.Space.m) {
+                Label("You skipped this one.", systemImage: "minus.circle")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(BL.textPrimary)
+                Button("Put it back on the plan") { engine.unskip(session) }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
         } else {
-            phoneActions
+            VStack(alignment: .leading, spacing: BL.Space.m) {
+                if setup.canSendToWatch { watchActions } else { phoneActions }
+                if let note = discardedNote {
+                    Text(note)
+                        .font(.footnote)
+                        .foregroundStyle(BL.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
     }
 
+    /// "Next: Thursday, Easy ride", so a finished day still points somewhere.
+    private var nextLine: String? {
+        guard let next = Demo.nextSession, next.engineID != session.engineID, next.state == .planned,
+              let day = Demo.dayName(of: next), day != "today" else { return nil }
+        return "Next: \(day), \(next.name)."
+    }
+
     /// Apple Watch: sending the session to the wrist is the main action, the phone is the alternative.
+    /// The confirmation comes from the watch's schedule, never from the tap alone.
     private var watchActions: some View {
-        VStack(spacing: BL.Space.m) {
-            if synced {
-                Label("On your watch, scheduled \(Demo.sessionTimeLabel)", systemImage: "checkmark.circle.fill")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(BL.success)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .transition(.opacity)
-                Button("Start on phone") { playerSession = session }
-                    .buttonStyle(PrimaryButtonStyle())
-            } else {
-                Button {
-                    withAnimation(Motion(reduce: reduceMotion).animation(.easeOut(duration: 0.2))) { synced = true }
-                } label: {
-                    Label("Send to watch", systemImage: "applewatch")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .sensoryFeedback(.success, trigger: synced)
+        let key = session.engineID ?? session.name
+        let idle = WatchSender.shared.state(for: key) == .idle
+        return VStack(spacing: BL.Space.m) {
+            WatchSendControl(key: key, title: "Send to watch", scheduledFor: session.scheduledDate ?? Demo.today) {
+                engine.workoutPlans(for: session)
+            }
+            if idle {
                 Button { playerSession = session } label: {
                     Label("Start on phone", systemImage: "iphone")
                 }
                 .buttonStyle(SecondaryButtonStyle())
+            } else {
+                Button { playerSession = session } label: {
+                    Label("Start on phone", systemImage: "iphone")
+                }
+                .buttonStyle(PrimaryButtonStyle())
             }
         }
     }
@@ -335,14 +398,14 @@ struct TodayView: View {
 
     /// The share card for the session just finished: only what is on this screen.
     private var shareData: ShareCardData? {
-        guard let r = result, let done = doneMinutes else { return nil }
+        guard let done = doneMinutes else { return nil }
         let others = days.flatMap(\.sessions).filter { $0.state == .done && $0.engineID != session.engineID }
         let minutes = others.reduce(0) { $0 + ($1.doneMinutes ?? 0) } + done
         return ShareCards.session(
             name: session.name, sport: session.sport, brickSecond: session.brickSecond, minutes: done,
-            finishedInFull: r.completed, distanceMeters: session.showsDistance ? session.totalMeters : nil,
+            finishedInFull: result?.completed ?? !session.endedEarly, distanceMeters: session.showsDistance ? session.totalMeters : nil,
             target: session.headlineTarget, targetEstimated: session.targetsEstimated,
-            weekDoneMinutes: minutes, weekDoneSessions: others.count + 1, weekLabel: Demo.weekLabel, date: r.startedAt ?? Date())
+            weekDoneMinutes: minutes, weekDoneSessions: others.count + 1, weekLabel: Demo.weekLabel, date: result?.startedAt ?? session.scheduledDate ?? Date())
     }
 
     /// What Strava would receive for the session just finished.

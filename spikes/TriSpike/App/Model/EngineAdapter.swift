@@ -26,6 +26,10 @@ struct CompletionRecord: Codable, Equatable {
     var date: Date
     var sport: String
     var level: Int
+    /// True when the phone player was ended before the last step. Nil for records saved before this was kept.
+    var endedEarly: Bool? = nil
+    /// True when the athlete ticked the session off by hand (done on a watch or without the phone). Nil for older records.
+    var markedByHand: Bool? = nil
 }
 
 enum CompletionStore {
@@ -43,6 +47,16 @@ enum CompletionStore {
         UserDefaults.standard.set(raw, forKey: key)
     }
 
+    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
+}
+
+/// Sessions the athlete chose to skip, by engine id. A skipped session stays on the week, crossed out, and is left
+/// out of the week's totals. It can be put back.
+enum SkipStore {
+    private static let key = "trispike.skipped.v1"
+
+    static func load() -> Set<String> { Set(UserDefaults.standard.stringArray(forKey: key) ?? []) }
+    static func save(_ ids: Set<String>) { UserDefaults.standard.set(ids.sorted(), forKey: key) }
     static func clear() { UserDefaults.standard.removeObject(forKey: key) }
 }
 
@@ -385,7 +399,7 @@ enum EngineBuilder {
 
     static func makeSession(
         _ s: BricklinePlanKit.Session, plan: EnginePlan, benchmarks: Benchmarks, completion: CompletionRecord?,
-        reason: String? = nil, reasonRule: String? = nil
+        reason: String? = nil, reasonRule: String? = nil, skipped: Bool = false
     ) -> Session {
         let steps = planSteps(for: s, plan: plan, benchmarks: benchmarks)
         let css = benchmarks.cssSecondsPer100m?.value
@@ -407,7 +421,7 @@ enum EngineBuilder {
         let planned = model.plannedLoad(for: s, benchmarks: benchmarks)
         var loadPoints = Int(planned.load.rounded())
         var loadEstimated = true
-        var state: SessionState = s.state == .skipped ? .skipped : .planned
+        var state: SessionState = (skipped || s.state == .skipped) ? .skipped : .planned
         var doneMinutes: Int? = nil
         if let completion {
             state = .done
@@ -433,6 +447,8 @@ enum EngineBuilder {
         out.loadEstimated = loadEstimated
         out.targetsEstimated = estimated
         out.engineLevel = model.representativeLevel(for: s)
+        out.endedEarly = completion?.endedEarly ?? false
+        out.markedByHand = completion?.markedByHand ?? false
         return out
     }
 
@@ -541,7 +557,8 @@ enum EngineBuilder {
 
     static func build(
         setup d: SetupData, planStart: Date, today rawToday: Date, completions: [String: CompletionRecord],
-        readiness: ReadinessInputs? = nil, easedWeeks: Set<String> = [], calendar cal: Calendar = EngineBuilder.calendar()
+        readiness: ReadinessInputs? = nil, easedWeeks: Set<String> = [], skipped: Set<String> = [],
+        calendar cal: Calendar = EngineBuilder.calendar()
     ) -> EngineModel {
         let today = cal.startOfDay(for: rawToday)
         let start = cal.startOfDay(for: planStart)
@@ -616,13 +633,14 @@ enum EngineBuilder {
                     var source = original
                     var why = reasons[original.id]
                     var rule: String? = nil
-                    if easedThisWeek, EaseWeek.shouldEase(original, today: today, hasCompletion: completions[original.id] != nil, calendar: c) {
+                    let isSkipped = skipped.contains(original.id)
+                    if easedThisWeek, !isSkipped, EaseWeek.shouldEase(original, today: today, hasCompletion: completions[original.id] != nil, calendar: c) {
                         source = EaseWeek.eased(original, kit: kit)
                         engineSessions[original.id] = source
                         why = EaseWeek.reason
                         rule = EaseWeek.rule
                     }
-                    return makeSession(source, plan: wp, benchmarks: bench, completion: completions[original.id], reason: why, reasonRule: rule)
+                    return makeSession(source, plan: wp, benchmarks: bench, completion: completions[original.id], reason: why, reasonRule: rule, skipped: isSkipped)
                 }
                 days.append(PlanDay(date: date, sessions: sessions, isToday: c.isDate(date, inSameDayAs: today)))
             }
@@ -798,10 +816,12 @@ final class EngineAdapter: ObservableObject {
         var completions: [String: CompletionRecord]
         var readiness: ReadinessInputs?
         var eased: Set<String>
+        var skipped: Set<String>
     }
 
     @Published private(set) var completions: [String: CompletionRecord]
     @Published private(set) var easedWeeks: Set<String> = EaseStore.load()
+    @Published private(set) var skipped: Set<String> = SkipStore.load()
     private var cached: (key: Key, model: EngineModel)?
     private var readinessWatch: AnyCancellable?
 
@@ -819,10 +839,11 @@ final class EngineAdapter: ObservableObject {
         let key = Key(setup: UserSetup.shared.data, planStart: Demo.planStart,
                       today: calendar.startOfDay(for: Date()), completions: completions,
                       readiness: ReadinessCoordinator.shared.inputs(for: UserSetup.shared.data),
-                      eased: easedWeeks)
+                      eased: easedWeeks, skipped: skipped)
         if let cached, cached.key == key { return cached.model }
         let built = EngineBuilder.build(setup: key.setup, planStart: key.planStart, today: key.today,
-                                        completions: key.completions, readiness: key.readiness, easedWeeks: key.eased, calendar: calendar)
+                                        completions: key.completions, readiness: key.readiness, easedWeeks: key.eased,
+                                        skipped: key.skipped, calendar: calendar)
         cached = (key, built)
         return built
     }
@@ -840,18 +861,62 @@ final class EngineAdapter: ObservableObject {
     }
 
     /// Remembers a finished session so it shows as done and counts toward Load, Fitness and Form.
-    func recordCompletion(of session: Session, minutes: Int) {
+    /// `markedByHand` is for a session ticked off without the phone player (done on a watch, or with no device).
+    func recordCompletion(of session: Session, minutes: Int, endedEarly: Bool = false, markedByHand: Bool = false) {
         guard let id = session.engineID else { return }
-        completions[id] = CompletionRecord(
+        store(CompletionRecord(
             sessionID: id, minutes: max(1, minutes), date: session.scheduledDate ?? Date(),
-            sport: session.sport.rawValue, level: session.engineLevel)
+            sport: session.sport.rawValue, level: session.engineLevel,
+            endedEarly: endedEarly, markedByHand: markedByHand))
+    }
+
+    /// Records a completion for the session with this engine id. The session is looked up in the whole plan, not only
+    /// the week on screen, so one that ends after the week rolled over (late on Sunday night) is still credited.
+    /// Returns false when no session has this id.
+    @discardableResult
+    func recordCompletion(engineID: String, minutes: Int, endedEarly: Bool = false) -> Bool {
+        if let session = model.week.flatMap(\.sessions).first(where: { $0.engineID == engineID }) {
+            recordCompletion(of: session, minutes: minutes, endedEarly: endedEarly)
+            return true
+        }
+        guard let s = model.engineSessions[engineID] else { return false }
+        store(CompletionRecord(
+            sessionID: engineID, minutes: max(1, minutes), date: s.scheduledDate, sport: s.sport.rawValue,
+            level: DefaultLoadModel().representativeLevel(for: s), endedEarly: endedEarly, markedByHand: false))
+        return true
+    }
+
+    private func store(_ record: CompletionRecord) {
+        completions[record.sessionID] = record
+        CompletionStore.save(completions)
+        // A session that was done is not skipped.
+        if skipped.remove(record.sessionID) != nil { SkipStore.save(skipped) }
+    }
+
+    /// Takes a completion back, so a session ticked off by mistake returns to planned.
+    func removeCompletion(of session: Session) {
+        guard let id = session.engineID, completions.removeValue(forKey: id) != nil else { return }
         CompletionStore.save(completions)
     }
 
-    /// Records a completion for the session with this engine id, found in the current week.
-    func recordCompletion(engineID: String, minutes: Int) {
-        guard let session = model.week.flatMap(\.sessions).first(where: { $0.engineID == engineID }) else { return }
-        recordCompletion(of: session, minutes: minutes)
+    /// Marks a session skipped: it stays on the week, crossed out, and leaves the totals. A finished session is never skipped.
+    func skip(_ session: Session) {
+        guard let id = session.engineID, completions[id] == nil else { return }
+        skipped.insert(id)
+        SkipStore.save(skipped)
+    }
+
+    /// Puts a skipped session back on the plan.
+    func unskip(_ session: Session) {
+        guard let id = session.engineID, skipped.remove(id) != nil else { return }
+        SkipStore.save(skipped)
+    }
+
+    /// The session as the plan shows it right now. A screen that was opened earlier holds an older copy, so it
+    /// reads this to see a change it just made (done, skipped, put back).
+    func current(_ session: Session) -> Session {
+        guard let id = session.engineID else { return session }
+        return model.week.flatMap(\.sessions).first { $0.engineID == id } ?? session
     }
 
     func clearCompletions() {
@@ -859,6 +924,8 @@ final class EngineAdapter: ObservableObject {
         CompletionStore.clear()
         easedWeeks = []
         EaseStore.clear()
+        skipped = []
+        SkipStore.clear()
     }
 
     /// "This feels too hard": eases what is left of the week on screen.
@@ -900,10 +967,22 @@ final class EngineAdapter: ObservableObject {
 
 #if canImport(WorkoutKit)
     /// WorkoutKit plans for the session, one per compiled workout (a brick gives the ride, then the run).
+    /// Each plan's id comes from the session's engine id, so sending the same session twice replaces the first copy
+    /// and the schedule can be checked for it later.
     @available(iOS 18, *)
     func workoutPlans(for session: Session) -> [WorkoutPlan] {
-        guard let c = compiled(for: session) else { return [] }
-        return WorkoutKitBridge.makePlans(from: c, capabilities: .standard) { _ in UUID() }
+        guard let c = compiled(for: session), let id = session.engineID else { return [] }
+        return WorkoutKitBridge.makePlans(from: c, capabilities: .standard) { index in
+            EngineBuilder.stableUUID("watch|\(id)|\(index)")
+        }
+    }
+
+    /// The race as one swim, bike, run workout with automatic transitions, for race morning.
+    @available(iOS 18, *)
+    func raceDayPlan() -> WorkoutPlan {
+        let setup = UserSetup.shared.data
+        let compiled = EngineBuilder.kit.compileRaceDay(distance: EngineBuilder.distance(setup.raceChoice), displayName: Demo.raceName)
+        return WorkoutKitBridge.makePlan(from: compiled, id: EngineBuilder.stableUUID("watch|race|\(Demo.raceName)"), includeStepNames: true)
     }
 #endif
 }

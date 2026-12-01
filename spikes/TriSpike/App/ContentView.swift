@@ -70,9 +70,10 @@ struct ContentView: View {
             GlossarySheet(term: term)
         }
         // A session the phone player ended counts as done, whichever screen started it: its Load joins Fitness and Form.
+        // A run stopped in the first minute, or ended without saving, is not a finished session and is left alone.
         .onChange(of: player.lastResult) { _, new in
-            guard let r = new, r.seconds >= 60, let id = r.engineID else { return }
-            EngineAdapter.shared.recordCompletion(engineID: id, minutes: Int((r.seconds / 60).rounded()))
+            guard let r = new, r.recorded, r.seconds >= PhonePlayer.minimumRecordedSeconds, let id = r.engineID else { return }
+            EngineAdapter.shared.recordCompletion(engineID: id, minutes: Int((r.seconds / 60).rounded()), endedEarly: !r.completed)
         }
     }
 
