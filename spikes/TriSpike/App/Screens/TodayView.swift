@@ -140,6 +140,12 @@ struct TodayView: View {
                 .foregroundStyle(BL.textPrimary)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
+            if let tally = weekTally {
+                Label(tally + ".", systemImage: "checkmark.circle")
+                    .font(BLFont.meta)
+                    .foregroundStyle(BL.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let next = Demo.nextSession {
                 Button { path.append(next) } label: {
                     HStack(spacing: BL.Space.s) {

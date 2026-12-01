@@ -45,6 +45,8 @@ struct ContentView: View {
         .background(BL.background.ignoresSafeArea())
         // A cross fade, or an instant swap under Reduce Motion.
         .animation(Motion(reduce: reduceMotion).animation(.easeInOut(duration: 0.4)), value: showOnboarding)
+        // Finishing setup is a moment: one success tap as the plan appears.
+        .sensoryFeedback(.success, trigger: setup.data.hasOnboarded) { _, done in done }
     }
 
     private var mainTabs: some View {

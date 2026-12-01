@@ -9,6 +9,7 @@ struct RaceView: View {
     /// Checklist ticks survive relaunch. One record per ticked item, keyed by list title and item text
     /// (not index) so editing or reordering a list never moves a tick onto a different item.
     @AppStorage("race.checked") private var checkedRaw = ""
+    @State private var addRaceDate = false
     /// Only people who chose Apple Watch can send the race to a watch.
     @ObservedObject private var setup = UserSetup.shared
 
@@ -141,13 +142,17 @@ struct RaceView: View {
             Label("No race date yet", systemImage: "calendar.badge.plus")
                 .font(.headline)
                 .foregroundStyle(BL.textPrimary)
-            Text("Your plan is \(Demo.totalWeeks) weeks of mostly easy training, and a new block starts when it ends. When you sign up for a race, choose Redo setup under Learn and setup to add the date. Below is what race day looks like for the distance you picked.")
+            Text("Your plan is \(Demo.totalWeeks) weeks of mostly easy training, and a new block starts when it ends. When you sign up for a race, add the date here. Your completed sessions are kept. Below is what race day looks like for the distance you picked.")
                 .font(.subheadline)
                 .foregroundStyle(BL.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+            Button { addRaceDate = true } label: { Label("Add a race date", systemImage: "calendar.badge.plus") }
+                .buttonStyle(SecondaryButtonStyle())
+                .padding(.top, BL.Space.xs)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+        .fullScreenCover(isPresented: $addRaceDate) { EditSetupCover() }
     }
 
     // MARK: Countdown

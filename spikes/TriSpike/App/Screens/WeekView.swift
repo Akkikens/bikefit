@@ -105,9 +105,10 @@ struct WeekView: View {
                 }
             }
             Spacer(minLength: 4)
+            // The shape says the state on its own; done also gets the success color so a finished week reads at a glance.
             Image(systemName: stateSymbol(s.state))
                 .font(.body)
-                .foregroundStyle(BL.textPrimary)
+                .foregroundStyle(s.state == .done ? BL.success : (s.state == .skipped ? BL.textSecondary : BL.textPrimary))
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())

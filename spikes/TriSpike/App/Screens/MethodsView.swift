@@ -6,6 +6,7 @@ struct MethodsView: View {
     @Binding var playerSmoke: Bool
     @ObservedObject private var setup = UserSetup.shared
     @State private var confirmRedo = false
+    @State private var editSetup = false
     /// Set by -screenConnections: opens the Connections screen on appear.
     @State private var showConnections = LaunchArgs.hasFlag("-screenConnections")
 
@@ -102,15 +103,26 @@ struct MethodsView: View {
                 rule
                 setupRow(symbol: setup.data.followDevice.symbol, label: "Your devices", value: setup.data.orderedDevices.map(\.title).joined(separator: ", "),
                          details: [setup.canSendToWatch ? "Sessions can go to your watch." : "You follow sessions on your phone."])
-                Button { confirmRedo = true } label: {
-                    Label("Redo setup", systemImage: "arrow.counterclockwise")
+                Button { editSetup = true } label: {
+                    Label("Change your answers", systemImage: "slider.horizontal.3")
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 .padding(.top, 12)
-                .accessibilityHint("Clears your answers and starts setup again")
+                .accessibilityHint("Change your race, time or devices. Your completed sessions are kept.")
+                Button { confirmRedo = true } label: {
+                    Label("Redo setup", systemImage: "arrow.counterclockwise")
+                        .font(.subheadline)
+                        .foregroundStyle(BL.destructive)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 4)
+                .accessibilityHint("Clears your answers and your completed sessions, and starts setup again")
             }
             .card()
         }
+        .fullScreenCover(isPresented: $editSetup) { EditSetupCover() }
         .confirmationDialog("Redo your setup?", isPresented: $confirmRedo, titleVisibility: .visible) {
             Button("Start setup again", role: .destructive) {
                 setup.reset(); ReadinessCoordinator.shared.reset(); EngineAdapter.shared.clearCompletions()

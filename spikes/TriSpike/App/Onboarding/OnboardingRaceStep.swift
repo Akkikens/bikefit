@@ -44,17 +44,29 @@ struct OnboardingRaceStep: View {
                         }
                         .card()
 
-                        HStack(alignment: .top, spacing: BL.Space.m) {
-                            Image(systemName: "calendar.badge.clock")
-                                .font(.title3)
-                                .foregroundStyle(BL.textPrimary)
-                                .accessibilityHidden(true)
-                            Text(feedback)
-                                .font(.subheadline)
-                                .foregroundStyle(BL.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
+                        if weeks < 1 {
+                            // Too close for a plan: said as a warning, with the way out right under it.
+                            VStack(alignment: .leading, spacing: BL.Space.m) {
+                                Label(feedback, systemImage: "exclamationmark.triangle")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(BL.warning)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Button("Train without a race date") { setup.data.noRaceYet = true }
+                                    .buttonStyle(SecondaryButtonStyle())
+                            }
+                        } else {
+                            HStack(alignment: .top, spacing: BL.Space.m) {
+                                Image(systemName: "calendar.badge.clock")
+                                    .font(.title3)
+                                    .foregroundStyle(BL.textPrimary)
+                                    .accessibilityHidden(true)
+                                Text(feedback)
+                                    .font(.subheadline)
+                                    .foregroundStyle(BL.textPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .accessibilityElement(children: .combine)
                         }
-                        .accessibilityElement(children: .combine)
                     }
                 }
 
@@ -87,7 +99,7 @@ struct OnboardingRaceStep: View {
         let race = setup.data.raceChoice
         let range = race.obWeeksRange
         if w < 1 {
-            return "Your race is less than 1 week away. That is too close for a full plan. Pick a later date, or choose the no race option above."
+            return "Your race is less than 1 week away. That is too close for a plan. Pick a later date to go on, or train without a race date."
         }
         let away = "\(OBFormat.plural(w, "week", "weeks")) away"
         if w < range.lowerBound {

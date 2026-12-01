@@ -524,7 +524,7 @@ enum EngineBuilder {
         }
         let raceDate = cal.startOfDay(for: d.raceDate)
         if raceDate < today {
-            return PlanResult(plan: basePlan(from: blockStart), problem: "Your race date has passed. Choose Redo setup under Learn and setup to add a new date.")
+            return PlanResult(plan: basePlan(from: blockStart), problem: "Your race date has passed. Choose Change your answers under Learn and setup to add a new date.")
         }
         do {
             let plan = try kit.makePlan(

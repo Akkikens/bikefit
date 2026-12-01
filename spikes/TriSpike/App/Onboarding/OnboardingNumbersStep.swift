@@ -47,6 +47,13 @@ struct OnboardingNumbersStep: View {
             }
         }
         .onAppear(perform: loadOnce)
+        // The number pad has no return key, so the keyboard gets its own way out.
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { focused = nil }
+            }
+        }
         .onChange(of: swimText) { _, text in
             setup.data.cssSecondsPer100 = OBFormat.parseMMSS(text, range: Self.swimRange)
         }
