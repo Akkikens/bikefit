@@ -11,8 +11,16 @@ struct PlayerView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var hero: CGFloat = 112
     @ScaledMetric(relativeTo: .body) private var profileHeight: CGFloat = 150
     @ScaledMetric(relativeTo: .title3) private var nextWidth: CGFloat = 56
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var confirmEnd = false
     @State private var started = false
+    /// Ready, then the session, then the finish panel.
+    private enum Phase { case ready, running, finished }
+    @State private var phase: Phase = .ready
+    @State private var countdown = ReadyCountdown(began: Date())
+    @State private var count = ReadyCountdown.length
+    /// The result the finish panel opened on, kept in case the player clears its own.
+    @State private var finished: PhonePlayer.Result?
 
     private var heroSize: CGFloat { min(160, max(72, hero)) }
     private var compact: Bool { typeSize.isAccessibilitySize }
@@ -25,6 +33,206 @@ struct PlayerView: View {
     private var sessionRemaining: TimeInterval { max(0, player.totalSeconds - player.elapsed) }
 
     var body: some View {
+        Group {
+            switch phase {
+            case .ready: ready
+            case .running: running
+            case .finished: finishPanel
+            }
+        }
+        .background(BL.playerBackground.ignoresSafeArea())
+        .environment(\.colorScheme, .dark)
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .onChange(of: player.isRunning) { _, isRunning in
+            guard !isRunning, started else { return }
+            // An unattended smoke run closes itself, as it always has.
+            if smoke { dismiss(); return }
+            finished = player.lastResult
+            phase = .finished
+        }
+        .task {
+            // A smoke run starts at once. So does a session that is somehow already going.
+            if smoke || player.isRunning { await begin(); return }
+            countdown = ReadyCountdown(began: Date())
+            count = countdown.remaining(at: Date())
+            // With VoiceOver on nothing starts by itself: the athlete presses Start when ready.
+            guard !voiceOver else { return }
+            while phase == .ready, !countdown.isDue(at: Date()) {
+                try? await Task.sleep(for: .milliseconds(100))
+                if Task.isCancelled { return }
+                count = countdown.remaining(at: Date())
+            }
+            if phase == .ready { await begin() }
+        }
+    }
+
+    /// Starts the session once, from the countdown or the Start now button.
+    private func begin() async {
+        guard !started else { return }
+        started = true
+        phase = .running
+        await player.start(name: session.name,
+                           sport: session.sport,
+                           steps: session.steps.enumerated().map { i, s in
+                               PhonePlayer.Step(name: s.name, seconds: s.seconds, target: s.target, sport: s.sport, cue: cue(at: i))
+                           },
+                           engineID: session.engineID,
+                           smoke: smoke)
+    }
+
+    // MARK: Ready
+
+    /// Before the clock runs: what is about to start, a short count, and a way out that starts nothing.
+    private var ready: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Close without starting")
+                Spacer()
+            }
+            .foregroundStyle(BL.Player.textPrimary)
+            Spacer(minLength: 12)
+            VStack(spacing: 12) {
+                HStack(spacing: 6) {
+                    Image(systemName: session.sport.symbol())
+                    Text(session.chipWord)
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(BL.Player.textSecondary)
+                .accessibilityElement(children: .combine)
+                Text(session.name)
+                    .font(BLFont.sessionName)
+                    .foregroundStyle(BL.Player.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text("\(session.steps.count) \(session.steps.count == 1 ? "step" : "steps"), \(duration(player.isRunning ? player.totalSeconds : session.steps.reduce(0) { $0 + $1.seconds }))")
+                    .font(.subheadline)
+                    .foregroundStyle(BL.Player.textSecondary)
+                if voiceOver {
+                    Text("Ready when you are")
+                        .font(BLFont.largeValue)
+                        .foregroundStyle(BL.Player.textPrimary)
+                        .padding(.top, 20)
+                } else {
+                    Text("\(max(1, count))")
+                        .font(BLFont.hero(heroSize))
+                        .foregroundStyle(BL.Player.textPrimary)
+                        .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
+                        .animation(Motion(reduce: reduceMotion).animation(.easeOut(duration: 0.2)), value: count)
+                        .accessibilityLabel("Starting in \(max(1, count)) seconds")
+                    Text("starting in")
+                        .blLabel()
+                        .foregroundStyle(BL.Player.textSecondary)
+                        .accessibilityHidden(true)
+                }
+                if let first = session.steps.first {
+                    Text("First: \(first.name), \(duration(first.seconds))")
+                        .font(.title3)
+                        .foregroundStyle(BL.Player.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 8)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            Spacer(minLength: 12)
+            VStack(spacing: 12) {
+                Button { Task { await begin() } } label: {
+                    Text(voiceOver ? "Start" : "Start now")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(BL.Player.onAccent)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .background(BL.Player.accent, in: RoundedRectangle(cornerRadius: BL.Radius.primaryButton, style: .continuous))
+                }
+                .buttonStyle(PressScaleStyle())
+                Button { dismiss() } label: {
+                    Text("Not now")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(BL.Player.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(PressScaleStyle())
+                .accessibilityHint("Closes the player without starting the session")
+            }
+            .padding(.bottom, 12)
+        }
+        .padding(.horizontal, BL.Space.gutter)
+        .padding(.bottom, 8)
+        .sensoryFeedback(.impact(weight: .light), trigger: count)
+    }
+
+    // MARK: Finish
+
+    /// After the session: what was done, in full screen, and one button home.
+    private var finishPanel: some View {
+        // The player's own copy is live, so the Health line moves from saving to saved while the panel is open.
+        let live = player.lastResult.flatMap { $0.startedAt == finished?.startedAt ? $0 : nil }
+        let summary = PlayerSummary(live ?? finished ?? PhonePlayer.Result(name: session.name, seconds: 0, completed: false, recorded: false))
+        return VStack(spacing: 0) {
+            Spacer(minLength: 12)
+            VStack(spacing: 14) {
+                Image(systemName: summary.symbol)
+                    .font(.system(size: 56, weight: .semibold))
+                    .foregroundStyle(summary.outcome == .notRecorded ? BL.Player.textSecondary : BL.Player.accent)
+                    .accessibilityHidden(true)
+                Text(summary.title)
+                    .font(BLFont.sessionName)
+                    .foregroundStyle(BL.Player.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(session.name)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(BL.Player.textSecondary)
+                    .multilineTextAlignment(.center)
+                HStack(alignment: .lastTextBaseline, spacing: 6) {
+                    Text(summary.doneValue).font(BLFont.hero(min(heroSize, 96))).foregroundStyle(BL.Player.textPrimary)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                    Text(summary.doneUnit).font(.title2.weight(.semibold)).foregroundStyle(BL.Player.textSecondary)
+                }
+                Text("done of \(summary.plannedMinutes) min planned")
+                    .blLabel()
+                    .foregroundStyle(BL.Player.textSecondary)
+                Text(summary.detail)
+                    .font(.body)
+                    .foregroundStyle(BL.Player.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
+                VStack(spacing: 4) {
+                    if let line = summary.healthLine { Text(line) }
+                    if let line = summary.planLine { Text(line) }
+                }
+                .font(.subheadline)
+                .foregroundStyle(BL.Player.textSecondary)
+                .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(summary.spoken)
+            Spacer(minLength: 12)
+            Button { dismiss() } label: {
+                Text("Done")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(BL.Player.onAccent)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(BL.Player.accent, in: RoundedRectangle(cornerRadius: BL.Radius.primaryButton, style: .continuous))
+            }
+            .buttonStyle(PressScaleStyle())
+            .padding(.bottom, 12)
+        }
+        .padding(.horizontal, BL.Space.gutter)
+        .padding(.bottom, 8)
+        .onAppear {
+            if summary.outcome != .notRecorded { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        }
+    }
+
+    // MARK: Session
+
+    private var running: some View {
         TimelineView(.animation(minimumInterval: reduceMotion ? 1 : 1.0 / 20, paused: player.isPaused || !player.isRunning)) { _ in
             VStack(spacing: 0) {
                 topBar.opacity(dimSecondary)
@@ -48,10 +256,6 @@ struct PlayerView: View {
             .padding(.horizontal, BL.Space.gutter)
             .padding(.bottom, 8)
         }
-        .background(BL.playerBackground.ignoresSafeArea())
-        .environment(\.colorScheme, .dark)
-        .statusBarHidden()
-        .persistentSystemOverlays(.hidden)
         .sensoryFeedback(.impact(weight: .medium), trigger: player.stepIndex)
         .sensoryFeedback(.impact(weight: .light), trigger: player.isPaused)
         .onChange(of: player.stepIndex) { _, i in
@@ -65,20 +269,6 @@ struct PlayerView: View {
             } else if i >= session.steps.count {
                 AccessibilityNotification.Announcement("Session complete").post()
             }
-        }
-        .onChange(of: player.isRunning) { _, running in
-            if !running, started { dismiss() }
-        }
-        .task {
-            guard !started else { return }
-            started = true
-            await player.start(name: session.name,
-                               sport: session.sport,
-                               steps: session.steps.enumerated().map { i, s in
-                                   PhonePlayer.Step(name: s.name, seconds: s.seconds, target: s.target, sport: s.sport, cue: cue(at: i))
-                               },
-                               engineID: session.engineID,
-                               smoke: smoke)
         }
         .confirmationDialog("End this session?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("End and save") { Task { await player.stop(save: !player.smoke) } }
