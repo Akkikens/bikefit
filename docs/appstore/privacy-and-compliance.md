@@ -21,7 +21,7 @@ Why it holds, and what would break it:
 ## HealthKit
 
 - Entitlement `com.apple.developer.healthkit` is on. No clinical records and no background delivery entitlement are requested.
-- Read: exactly three types, sleep, resting heart rate and heart rate variability (`RecoveryReader.swift`, `readTypes`). Share (write): workouts recorded by the phone player only. The app does not read workouts, heart rate or cycling power; if workout matching is built later, extend `readTypes`, the purpose string and every policy text together.
+- Read: exactly three types, sleep, resting heart rate and heart rate variability (`RecoveryReader.swift`, `readTypes`). Share (write): workouts recorded by the phone player only. The app never asks to read workouts, heart rate or cycling power. Since 2026-12-01 it does query the workout type (`App/Health/WorkoutMatch.swift`) with the share permission it already has and no new prompt; Health answers such a query with only the workouts the app saved itself, and the app uses them to mark the matching plan session done (a reinstall, or a save that landed after the app was closed). It does not request read access, so a workout recorded on an Apple Watch or by another app is not visible to it. If that is wanted later, add the workout type to `readTypes`, extend the read purpose string and every policy text together, and tell App Review.
 - Purpose strings (Info.plist), both plain and specific:
   - Read: "TriSpike reads your sleep, resting heart rate and heart rate variability to compare each night with your own usual range. It all stays on your phone."
   - Write: "TriSpike saves workouts you record with its phone player so they appear in Health."
