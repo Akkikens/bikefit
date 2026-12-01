@@ -22,10 +22,30 @@ protocol SecretStore {
     func delete()
 }
 
+/// The four Keychain calls the store makes, as values. The real ones are the Security framework's; tests pass their
+/// own to check which call is made with which attributes, because a unit test host may have no Keychain to write to.
+struct KeychainCalls {
+    var update: (_ query: [String: Any], _ changes: [String: Any]) -> OSStatus
+    var add: (_ attributes: [String: Any]) -> OSStatus
+    var copy: (_ query: [String: Any]) -> (status: OSStatus, data: Data?)
+    var delete: (_ query: [String: Any]) -> OSStatus
+
+    static let system = KeychainCalls(
+        update: { SecItemUpdate($0 as CFDictionary, $1 as CFDictionary) },
+        add: { SecItemAdd($0 as CFDictionary, nil) },
+        copy: { query in
+            var out: CFTypeRef?
+            let status = SecItemCopyMatching(query as CFDictionary, &out)
+            return (status, out as? Data)
+        },
+        delete: { SecItemDelete($0 as CFDictionary) })
+}
+
 /// The iOS Keychain, one generic password item. Readable after the first unlock, never synced or backed up to other devices.
 struct KeychainSecretStore: SecretStore {
     var service: String
     var account: String
+    var calls: KeychainCalls = .system
 
     private var baseQuery: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
@@ -35,9 +55,8 @@ struct KeychainSecretStore: SecretStore {
         var query = baseQuery
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess else { return nil }
-        return out as? Data
+        let found = calls.copy(query)
+        return found.status == errSecSuccess ? found.data : nil
     }
 
     /// Updates the item in place when it exists and adds it when it does not. The old value is never deleted first,
@@ -48,15 +67,14 @@ struct KeychainSecretStore: SecretStore {
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
-        let status = SecItemUpdate(baseQuery as CFDictionary, changes as CFDictionary)
+        let status = calls.update(baseQuery, changes)
         if status == errSecSuccess { return true }
         guard status == errSecItemNotFound else { return false }
-        let query = baseQuery.merging(changes) { _, new in new }
-        return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
+        return calls.add(baseQuery.merging(changes) { _, new in new }) == errSecSuccess
     }
 
     func delete() {
-        SecItemDelete(baseQuery as CFDictionary)
+        _ = calls.delete(baseQuery)
     }
 }
 

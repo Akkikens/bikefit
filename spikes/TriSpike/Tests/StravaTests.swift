@@ -1,3 +1,4 @@
+import Security
 import XCTest
 @testable import TriSpike
 
@@ -128,6 +129,121 @@ final class StravaTests: XCTestCase {
         defer { store.clear() }
         guard store.save(tokens()) else { throw XCTSkip("Keychain not available in this test host") }
         XCTAssertEqual(store.load(), tokens())
+        store.clear()
+        XCTAssertNil(store.load())
+    }
+
+    // MARK: Keychain calls
+
+    /// Records the Keychain calls the store makes and answers with scripted statuses.
+    private final class FakeKeychain {
+        var updateStatus: OSStatus = errSecSuccess
+        var addStatus: OSStatus = errSecSuccess
+        var stored: Data?
+        var updates: [(query: [String: Any], changes: [String: Any])] = []
+        var adds: [[String: Any]] = []
+        var copies: [[String: Any]] = []
+        var deletes: [[String: Any]] = []
+
+        var calls: KeychainCalls {
+            KeychainCalls(
+                update: { [unowned self] query, changes in
+                    self.updates.append((query, changes))
+                    if self.updateStatus == errSecSuccess { self.stored = changes[kSecValueData as String] as? Data }
+                    return self.updateStatus
+                },
+                add: { [unowned self] attributes in
+                    self.adds.append(attributes)
+                    if self.addStatus == errSecSuccess { self.stored = attributes[kSecValueData as String] as? Data }
+                    return self.addStatus
+                },
+                copy: { [unowned self] query in
+                    self.copies.append(query)
+                    return self.stored.map { (errSecSuccess, $0) } ?? (errSecItemNotFound, nil)
+                },
+                delete: { [unowned self] query in
+                    self.deletes.append(query)
+                    self.stored = nil
+                    return errSecSuccess
+                })
+        }
+    }
+
+    private func keychainStore(_ fake: FakeKeychain) -> KeychainSecretStore {
+        KeychainSecretStore(service: "svc", account: "acct", calls: fake.calls)
+    }
+
+    private func assertItemQuery(_ query: [String: Any], file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(query[kSecClass as String] as? String, kSecClassGenericPassword as String, file: file, line: line)
+        XCTAssertEqual(query[kSecAttrService as String] as? String, "svc", file: file, line: line)
+        XCTAssertEqual(query[kSecAttrAccount as String] as? String, "acct", file: file, line: line)
+    }
+
+    func testKeychainWriteUpdatesInPlaceWhenTheItemExists() {
+        let fake = FakeKeychain()
+        XCTAssertTrue(keychainStore(fake).write(Data("new".utf8)))
+        XCTAssertEqual(fake.updates.count, 1)
+        XCTAssertTrue(fake.adds.isEmpty, "an existing item is updated, never added again")
+        XCTAssertTrue(fake.deletes.isEmpty, "the old value is never deleted first")
+        assertItemQuery(fake.updates[0].query)
+        XCTAssertNil(fake.updates[0].query[kSecValueData as String], "the value goes in the changes, not the search")
+        XCTAssertEqual(fake.updates[0].changes[kSecValueData as String] as? Data, Data("new".utf8))
+        XCTAssertEqual(fake.updates[0].changes[kSecAttrAccessible as String] as? String,
+                       kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+    }
+
+    func testKeychainWriteAddsWhenThereIsNoItemYet() {
+        let fake = FakeKeychain()
+        fake.updateStatus = errSecItemNotFound
+        XCTAssertTrue(keychainStore(fake).write(Data("first".utf8)))
+        XCTAssertEqual(fake.updates.count, 1)
+        XCTAssertEqual(fake.adds.count, 1)
+        assertItemQuery(fake.adds[0])
+        XCTAssertEqual(fake.adds[0][kSecValueData as String] as? Data, Data("first".utf8))
+        XCTAssertEqual(fake.adds[0][kSecAttrAccessible as String] as? String,
+                       kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String, "this device only, never synced")
+        XCTAssertNil(fake.adds[0][kSecAttrSynchronizable as String])
+    }
+
+    func testKeychainWriteThatFailsLeavesTheOldValueAndDoesNotAdd() {
+        let fake = FakeKeychain()
+        fake.stored = Data("old".utf8)
+        fake.updateStatus = errSecInteractionNotAllowed
+        XCTAssertFalse(keychainStore(fake).write(Data("new".utf8)))
+        XCTAssertTrue(fake.adds.isEmpty)
+        XCTAssertTrue(fake.deletes.isEmpty)
+        XCTAssertEqual(keychainStore(fake).read(), Data("old".utf8))
+
+        fake.updateStatus = errSecItemNotFound
+        fake.addStatus = errSecDuplicateItem
+        XCTAssertFalse(keychainStore(fake).write(Data("new".utf8)), "a failed add is reported")
+    }
+
+    func testKeychainReadAsksForOneItemsDataAndDeleteNamesTheItem() {
+        let fake = FakeKeychain()
+        XCTAssertNil(keychainStore(fake).read())
+        fake.stored = Data("x".utf8)
+        XCTAssertEqual(keychainStore(fake).read(), Data("x".utf8))
+        let query = fake.copies[1]
+        assertItemQuery(query)
+        XCTAssertEqual(query[kSecReturnData as String] as? Bool, true)
+        XCTAssertEqual(query[kSecMatchLimit as String] as? String, kSecMatchLimitOne as String)
+        keychainStore(fake).delete()
+        XCTAssertEqual(fake.deletes.count, 1)
+        assertItemQuery(fake.deletes[0])
+        XCTAssertNil(keychainStore(fake).read())
+    }
+
+    func testTokensRoundTripThroughTheKeychainStoreCalls() {
+        let fake = FakeKeychain()
+        fake.updateStatus = errSecItemNotFound
+        let store = StravaTokenStore(store: keychainStore(fake))
+        XCTAssertTrue(store.save(tokens()))
+        XCTAssertEqual(store.load(), tokens())
+        fake.updateStatus = errSecSuccess
+        XCTAssertTrue(store.save(tokens(expiresIn: 60)))
+        XCTAssertEqual(store.load(), tokens(expiresIn: 60))
+        XCTAssertEqual(fake.adds.count, 1, "the second save updates the item that is already there")
         store.clear()
         XCTAssertNil(store.load())
     }
