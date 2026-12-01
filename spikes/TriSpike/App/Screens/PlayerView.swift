@@ -53,6 +53,7 @@ struct PlayerView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .sensoryFeedback(.impact(weight: .medium), trigger: player.stepIndex)
+        .sensoryFeedback(.impact(weight: .light), trigger: player.isPaused)
         .onChange(of: player.stepIndex) { _, i in
             // Voice cues already speak the step; only announce when they are off so VoiceOver users hear it once.
             guard !player.voiceOn else { return }
@@ -81,7 +82,10 @@ struct PlayerView: View {
         }
         .confirmationDialog("End this session?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("End and save") { Task { await player.stop(save: !player.smoke) } }
+            Button("End without saving", role: .destructive) { Task { await player.stop(save: false) } }
             Button("Keep going", role: .cancel) {}
+        } message: {
+            Text("A session stopped in its first minute is never saved.")
         }
     }
 

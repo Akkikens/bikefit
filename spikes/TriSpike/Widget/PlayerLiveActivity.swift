@@ -20,7 +20,7 @@ struct PlayerLiveActivity: Widget {
                     Text(context.state.stepName)
                         .font(.headline)
                     Spacer()
-                    Text(timerInterval: context.state.stepStart...context.state.stepEnd, countsDown: true)
+                    Text(timerInterval: context.state.countdown, countsDown: true)
                         .font(.title2.monospacedDigit())
                         .multilineTextAlignment(.trailing)
                 }
@@ -35,13 +35,13 @@ struct PlayerLiveActivity: Widget {
                     Text(context.state.stepName).font(.headline)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(timerInterval: context.state.stepStart...context.state.stepEnd, countsDown: true)
+                    Text(timerInterval: context.state.countdown, countsDown: true)
                         .monospacedDigit()
                 }
             } compactLeading: {
                 Text("\(context.state.stepIndex + 1)/\(context.state.stepCount)")
             } compactTrailing: {
-                Text(timerInterval: context.state.stepStart...context.state.stepEnd, countsDown: true)
+                Text(timerInterval: context.state.countdown, countsDown: true)
                     .monospacedDigit()
                     .frame(maxWidth: 48)
             } minimal: {

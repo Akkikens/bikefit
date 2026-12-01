@@ -10,6 +10,10 @@ struct PlayerActivityAttributes: ActivityAttributes {
         var stepCount: Int
         var stepStart: Date
         var stepEnd: Date
+
+        /// The countdown range for `Text(timerInterval:)`. A range whose start is after its end is a runtime trap,
+        /// so the start is held at or before the end whatever state arrives.
+        var countdown: ClosedRange<Date> { min(stepStart, stepEnd)...stepEnd }
     }
 
     var sessionName: String

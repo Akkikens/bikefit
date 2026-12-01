@@ -8,7 +8,7 @@ import UserNotifications
 /// Spike 6: the phone interval player with the spec annex E background model.
 /// 1 audio background mode plus playback session for spoken cues;
 /// 2 every remaining step boundary pre scheduled as a local notification (the guaranteed cue if the process suspends);
-/// 3 timing from wall clock dates, never accumulated timers; pause, previous and next rebuild the boundaries;
+/// 3 timing from wall clock dates, never accumulated timers; pause, previous and next rebuild the boundaries (PlayerTimeline);
 /// 4 idle timer disabled while foregrounded;
 /// 5 a Live Activity countdown rendered by the system;
 /// 6 no promise of background haptics.
@@ -38,7 +38,13 @@ final class PhonePlayer: ObservableObject {
         var saved: Bool = false
         /// When the athlete pressed start. Used for the share card and the optional Strava upload.
         var startedAt: Date? = nil
+        /// False when the athlete ended without saving, or stopped inside the first minute. Such a run is not a
+        /// finished session: nothing goes to Health and the plan does not mark it done.
+        var recorded: Bool = true
     }
+
+    /// A run shorter than this is treated as an accidental start: not saved to Health, not marked done.
+    static let minimumRecordedSeconds: TimeInterval = 60
 
     /// A contiguous run of steps in one sport, with the wall clock interval the player actually spent in it.
     private struct Leg {
@@ -58,19 +64,18 @@ final class PhonePlayer: ObservableObject {
     private(set) var sessionName = ""
     private(set) var engineID: String?
     private(set) var sport: Sport = .run
-    private var startDate = Date()
-    /// The real start. `startDate` is shifted by skips so `elapsed` follows the plan; this one never moves.
-    private var originalStart = Date()
+    /// Every date the player works from. All timing rules live in PlayerTimeline, which has its own tests.
+    private var timeline = PlayerTimeline(durations: [], start: Date())
     private var legs: [Leg] = []
-    private var boundaries: [Date] = []
-    private var pausedAt: Date?
-    private var pausedTotal: TimeInterval = 0
     private var ticker: Timer?
     private var activity: Activity<PlayerActivityAttributes>?
     private let speech = AVSpeechSynthesizer()
     private let health = HKHealthStore()
     private let notificationPrefix = "trispike.boundary."
     private var notificationsAllowed = false
+    /// Goes up on every start, pause, resume, skip and stop. Work that waits on the system (notification scheduling)
+    /// checks it afterwards and stands down when a newer action has taken over.
+    private var epoch = 0
     private var log: SpikeLog { SpikeLog.shared }
 
     /// Smoke mode (simulator, unattended): skips the notification and Health prompts, which cannot be answered headless.
@@ -83,14 +88,15 @@ final class PhonePlayer: ObservableObject {
 
     var totalSeconds: TimeInterval { steps.reduce(0) { $0 + $1.seconds } }
     /// Seconds of session time completed, excluding paused time.
-    var elapsed: TimeInterval {
-        let reference = pausedAt ?? now
-        return max(0, min(totalSeconds, reference.timeIntervalSince(startDate) - pausedTotal))
-    }
+    var elapsed: TimeInterval { timeline.elapsed(at: now) }
     var stepRemaining: TimeInterval {
-        guard isRunning, stepIndex < boundaries.count else { return 0 }
-        let reference = pausedAt ?? now
-        return max(0, boundaries[stepIndex].timeIntervalSince(reference))
+        guard isRunning else { return 0 }
+        return timeline.stepRemaining(at: now)
+    }
+    /// Active time so far, from the real start and without pauses. What a save would record.
+    var activeSeconds: TimeInterval {
+        guard isRunning else { return 0 }
+        return timeline.activeSeconds(until: timeline.endDate(at: Date()))
     }
 
     func start(name: String, sport: Sport, steps: [Step], engineID: String? = nil, smoke: Bool = false) async {
@@ -101,36 +107,41 @@ final class PhonePlayer: ObservableObject {
         self.sport = sport
         self.steps = steps
         lastResult = nil
-        startDate = Date()
-        originalStart = startDate
+        let startDate = Date()
+        timeline = PlayerTimeline(durations: steps.map(\.seconds), start: startDate)
         legs = [Leg(sport: steps[0].sport, start: startDate, end: nil)]
-        pausedAt = nil
-        pausedTotal = 0
-        rebuildBoundaries(from: 0, at: startDate)
         stepIndex = 0
         isRunning = true
         isPaused = false
-        now = Date()
-        log.record("player", "start \(name)", "\(steps.count) steps, \(Int(totalSeconds / 60)) min, ends \(boundaries.last!.formatted(date: .omitted, time: .standard))")
+        now = startDate
+        epoch += 1
+        let mine = epoch
+        log.record("player", "start \(name)", "\(steps.count) steps, \(Int(totalSeconds / 60)) min, ends \(timeline.sessionEnd.formatted(date: .omitted, time: .standard))")
 
+        // Everything the athlete sees and hears starts now. The notification prompt and scheduling come after,
+        // so a slow answer to the prompt never holds the clock, and a stop during it leaves nothing behind.
         configureAudio()
+        startLiveActivity()
+        UIApplication.shared.isIdleTimerDisabled = true
+        speak("\(name). \(steps[0].spokenName), \(spoken(steps[0].seconds)).")
+        startTicker()
+
         if smoke {
             log.record("player", "boundary notifications", "skipped in smoke mode")
         } else {
             let center = UNUserNotificationCenter.current()
             notificationsAllowed = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
             log.record("player", "notification authorization", "\(notificationsAllowed)", pass: notificationsAllowed)
+            // A pause, skip or stop that landed while the prompt was up has already dealt with notifications.
+            guard isRunning, !isPaused, epoch == mine else { return }
             await rescheduleNotifications()
         }
-        startLiveActivity()
-        UIApplication.shared.isIdleTimerDisabled = true
-        speak("\(name). \(steps[0].spokenName), \(spoken(steps[0].seconds)).")
-        startTicker()
     }
 
     func pause() {
         guard isRunning, !isPaused else { return }
-        pausedAt = Date()
+        epoch += 1
+        timeline.pause(at: Date())
         isPaused = true
         ticker?.invalidate()
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: notificationIDs)
@@ -140,81 +151,75 @@ final class PhonePlayer: ObservableObject {
     }
 
     func resume() async {
-        guard isRunning, isPaused, let p = pausedAt else { return }
-        let gap = Date().timeIntervalSince(p)
-        pausedTotal += gap
-        boundaries = boundaries.map { $0.addingTimeInterval(gap) }
-        pausedAt = nil
+        guard isRunning, isPaused, let p = timeline.pausedAt else { return }
+        epoch += 1
+        let current = Date()
+        timeline.resume(at: current)
         isPaused = false
-        now = Date()
-        await rescheduleNotifications()
-        speak("Resuming. \(steps[stepIndex].spokenName).")
-        log.record("player", "resume", String(format: "paused %.0f s", gap))
+        now = current
+        speak("Resuming. \(steps[min(stepIndex, steps.count - 1)].spokenName).")
+        log.record("player", "resume", String(format: "paused %.0f s", current.timeIntervalSince(p)))
         updateLiveActivity()
         startTicker()
+        // Last, so a pause or skip tapped while this waits finds the player already consistent.
+        await rescheduleNotifications()
     }
 
     /// Jump to the previous or next step; the step starts fresh from now.
     func skip(by delta: Int) async {
         guard isRunning else { return }
         let target = stepIndex + delta
-        guard target >= 0, target < steps.count else { return }
-        let reference = pausedAt ?? Date()
-        // Session time spent so far is kept honest: elapsed becomes the sum of steps before the target.
-        let before = steps[..<target].reduce(0) { $0 + $1.seconds }
-        startDate = reference.addingTimeInterval(-before - pausedTotal)
-        rebuildBoundaries(from: target, at: reference)
+        let current = Date()
+        let reference = timeline.pausedAt ?? current
+        guard timeline.skip(to: target, at: current) else { return }
+        epoch += 1
         stepIndex = target
         noteStepEntered(target, at: reference)
-        now = Date()
-        if !isPaused { await rescheduleNotifications() }
+        now = current
         speak("\(steps[target].spokenName), \(spoken(steps[target].seconds)).")
         log.record("player", delta < 0 ? "previous step" : "next step", "now step \(target + 1)")
         updateLiveActivity()
+        if !isPaused { await rescheduleNotifications() }
     }
 
     func stop(save: Bool) async {
         guard isRunning else { return }
+        epoch += 1
         ticker?.invalidate()
         ticker = nil
-        let end = min(pausedAt ?? Date(), boundaries.last ?? Date())
-        let done = max(0, end.timeIntervalSince(originalStart) - pausedTotal)
+        let end = timeline.endDate(at: Date())
+        let done = timeline.activeSeconds(until: end)
+        // A run inside the first minute is an accidental start: nothing is saved and nothing is marked done.
+        let record = save && done >= Self.minimumRecordedSeconds
         // Published before isRunning flips, so Today already has the result when the player dismisses.
-        lastResult = Result(name: sessionName, engineID: engineID, seconds: done, completed: stepIndex >= steps.count, startedAt: originalStart)
-        if !legs.isEmpty { legs[legs.count - 1].end = end }
+        lastResult = Result(name: sessionName, engineID: engineID, seconds: done, completed: timeline.isFinished,
+                            startedAt: timeline.originalStart, recorded: record || (smoke && done >= Self.minimumRecordedSeconds))
+        if !legs.isEmpty { legs[legs.count - 1].end = max(end, legs[legs.count - 1].start) }
         isRunning = false
         isPaused = false
         UIApplication.shared.isIdleTimerDisabled = false
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: notificationIDs)
-        await activity?.end(nil, dismissalPolicy: .immediate)
+        let ending = activity
         activity = nil
-        log.record("player", "stop", "elapsed \(Int(done)) s, save=\(save)")
-        if save {
-            let ok = await saveWorkout()
-            lastResult?.saved = ok
+        // Everything the save needs is copied now: a new session may start while the system calls below wait.
+        let finished = (legs: legs, timeline: timeline, name: sessionName)
+        log.record("player", "stop", "elapsed \(Int(done)) s, save=\(record)")
+        await ending?.end(nil, dismissalPolicy: .immediate)
+        if record {
+            let ok = await saveWorkout(legs: finished.legs, timeline: finished.timeline, name: finished.name)
+            // Only for the session that was just saved: a new start may already have cleared the result.
+            if lastResult?.startedAt == finished.timeline.originalStart { lastResult?.saved = ok }
         }
     }
 
     /// Called on foreground: rebuild state from the wall clock (spec annex G, player suspended mid session).
     func resyncAfterForeground() {
         guard isRunning, !isPaused else { return }
-        now = Date()
-        let expectedIndex = boundaries.firstIndex { $0 > now } ?? boundaries.count
-        log.record("player", "foreground resync", "wall clock says step \(expectedIndex + 1), in process state was step \(stepIndex + 1)", pass: true)
+        log.record("player", "foreground resync", "in process state was step \(stepIndex + 1)", pass: true)
         tick()
     }
 
     private var notificationIDs: [String] { steps.indices.map { notificationPrefix + "\($0)" } }
-
-    private func rebuildBoundaries(from index: Int, at reference: Date) {
-        var b = boundaries.count == steps.count ? boundaries : Array(repeating: reference, count: steps.count)
-        var t = reference
-        for i in index..<steps.count {
-            t = t.addingTimeInterval(steps[i].seconds)
-            b[i] = t
-        }
-        boundaries = b
-    }
 
     private func startTicker() {
         ticker?.invalidate()
@@ -226,22 +231,18 @@ final class PhonePlayer: ObservableObject {
     private func tick() {
         now = Date()
         guard isRunning, !isPaused else { return }
-        let newIndex = boundaries.firstIndex { $0 > now } ?? boundaries.count
-        guard newIndex > stepIndex else { return }
+        let crossed = timeline.advance(to: now)
+        guard !crossed.isEmpty else { return }
         // Report every boundary we crossed, so a suspension shows up as one late batch.
-        for crossed in stepIndex..<newIndex {
-            let lateBy = now.timeIntervalSince(boundaries[crossed])
+        for c in crossed {
+            let lateBy = now.timeIntervalSince(c.boundary)
             let state = UIApplication.shared.applicationState == .active ? "foreground" : "background"
-            log.record("player", "in process cue \(crossed + 1)", String(format: "late by %.1f s, app %@", lateBy, state), pass: lateBy < 2)
+            log.record("player", "in process cue \(c.index + 1)", String(format: "late by %.1f s, app %@", lateBy, state), pass: lateBy < 2)
+            // A sport change is stamped at the boundary actually crossed, even if the app was suspended past several.
+            noteStepEntered(c.index + 1, at: c.boundary)
         }
-        // A sport change is stamped at the boundary actually crossed, even if the app was suspended past several.
-        var entered = stepIndex + 1
-        while entered <= newIndex, entered < steps.count {
-            noteStepEntered(entered, at: boundaries[entered - 1])
-            entered += 1
-        }
-        stepIndex = newIndex
-        if stepIndex >= steps.count {
+        stepIndex = timeline.stepIndex
+        if timeline.isFinished {
             speak("Session complete.")
             let save = !smoke
             Task { await stop(save: save) }
@@ -274,12 +275,18 @@ final class PhonePlayer: ObservableObject {
         seconds >= 60 ? "\(Int(seconds / 60)) minutes" : "\(Int(seconds)) seconds"
     }
 
+    /// Replaces every pending boundary notification with the current timeline's. Stands down as soon as a newer
+    /// action (pause, skip, stop) has taken over, so a slow run can never put back what that action removed.
     private func rescheduleNotifications() async {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: notificationIDs)
-        guard notificationsAllowed, !smoke else { return }
+        guard notificationsAllowed, !smoke, isRunning, !isPaused else { return }
+        let mine = epoch
+        let boundaries = timeline.boundaries
+        let from = timeline.stepIndex
+        let current = Date()
         var scheduled = 0
-        for i in stepIndex..<boundaries.count {
+        for i in from..<boundaries.count {
             let content = UNMutableNotificationContent()
             if i + 1 < steps.count {
                 content.title = steps[i + 1].spokenName
@@ -289,20 +296,27 @@ final class PhonePlayer: ObservableObject {
                 content.body = sessionName
             }
             content.sound = .default
-            content.interruptionLevel = .timeSensitive
-            let interval = max(1, boundaries[i].timeIntervalSinceNow)
+            let interval = max(1, boundaries[i].timeIntervalSince(current))
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: notificationPrefix + "\(i)", content: content, trigger: trigger))
+            let id = notificationPrefix + "\(i)"
+            try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+            guard epoch == mine else {
+                // The newer action removed the pending set before this request landed. Take this one back too.
+                if !isRunning || isPaused { center.removePendingNotificationRequests(withIdentifiers: [id]) }
+                return
+            }
             scheduled += 1
         }
         let pending = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix(notificationPrefix) }.count
+        guard epoch == mine else { return }
         log.record("player", "boundary notifications scheduled", "\(pending) of \(scheduled)", pass: pending == scheduled)
     }
 
     private func currentState() -> PlayerActivityAttributes.ContentState {
         let i = min(stepIndex, steps.count - 1)
-        let stepStart = i == 0 ? startDate : boundaries[i - 1]
-        return .init(stepName: steps[i].name, stepIndex: i, stepCount: steps.count, stepStart: stepStart, stepEnd: boundaries[i])
+        // The interval is built by the timeline, which never hands out a start after the end.
+        let interval = timeline.stepInterval
+        return .init(stepName: steps[i].name, stepIndex: i, stepCount: steps.count, stepStart: interval.lowerBound, stepEnd: interval.upperBound)
     }
 
     private func startLiveActivity() {
@@ -313,7 +327,7 @@ final class PhonePlayer: ObservableObject {
         do {
             activity = try Activity.request(
                 attributes: PlayerActivityAttributes(sessionName: sessionName),
-                content: ActivityContent(state: currentState(), staleDate: boundaries.last))
+                content: ActivityContent(state: currentState(), staleDate: timeline.sessionEnd))
             log.record("player", "live activity", "started", pass: true)
         } catch {
             log.record("player", "live activity", "error \(error)", pass: false)
@@ -323,7 +337,8 @@ final class PhonePlayer: ObservableObject {
     private func updateLiveActivity() {
         guard let activity else { return }
         let state = currentState()
-        Task { await activity.update(ActivityContent(state: state, staleDate: boundaries.last)) }
+        let stale = timeline.sessionEnd
+        Task { await activity.update(ActivityContent(state: state, staleDate: stale)) }
     }
 
     /// Closes the open leg and opens a new one when the step just entered is a different sport.
@@ -353,8 +368,9 @@ final class PhonePlayer: ObservableObject {
 
     /// Spec annex E: save with HKWorkoutBuilder, duration only, never fabricated energy, distance or heart rate.
     /// One workout per contiguous leg of one sport, split where the player actually crossed (a brick is a ride, then a run).
+    /// Every pause inside a leg is written as a pause and resume event, so the workout's duration is active time only.
     /// Returns true when every leg was saved.
-    private func saveWorkout() async -> Bool {
+    private func saveWorkout(legs: [Leg], timeline: PlayerTimeline, name sessionName: String) async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else {
             log.record("player", "save workout", "Health unavailable", pass: false)
             return false
@@ -374,6 +390,8 @@ final class PhonePlayer: ObservableObject {
                 let builder = HKWorkoutBuilder(healthStore: health, configuration: configuration(for: leg.sport), device: .local())
                 try await builder.beginCollection(at: leg.start)
                 try await builder.addMetadata(["TriSpikeSession": sessionName])
+                let events = Self.pauseEvents(timeline.pauses(within: leg.start, leg.end))
+                if !events.isEmpty { try await builder.addWorkoutEvents(events) }
                 try await builder.endCollection(at: leg.end)
                 let workout = try await builder.finishWorkout()
                 if workout == nil { allSaved = false }
@@ -384,5 +402,13 @@ final class PhonePlayer: ObservableObject {
             return false
         }
         return allSaved
+    }
+
+    /// A pause and a resume event for each pause, in time order.
+    nonisolated static func pauseEvents(_ pauses: [DateInterval]) -> [HKWorkoutEvent] {
+        pauses.sorted { $0.start < $1.start }.flatMap { p in
+            [HKWorkoutEvent(type: .pause, dateInterval: DateInterval(start: p.start, duration: 0), metadata: nil),
+             HKWorkoutEvent(type: .resume, dateInterval: DateInterval(start: p.end, duration: 0), metadata: nil)]
+        }
     }
 }
