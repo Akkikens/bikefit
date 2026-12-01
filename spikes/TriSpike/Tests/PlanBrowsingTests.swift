@@ -83,6 +83,47 @@ final class PlanBrowsingTests: XCTestCase {
         XCTAssertTrue(WorkoutMatch.matches(sessions: sessions, workouts: [workout(.bike, day: 5, minutes: 0.5, id: "brick")], calendar: cal).isEmpty)
     }
 
+    func testTheLegsOfABrickAddUpUnderTheirSessionAndStandInForNothingElse() {
+        let sessions = [candidate("brick", .bike, day: 1, minutes: 90), candidate("run", .run, day: 1, minutes: 30)]
+        let legs = [workout(.bike, day: 1, minutes: 60, id: "brick"), workout(.run, day: 1, minutes: 30, hour: 8, id: "brick")]
+        XCTAssertEqual(WorkoutMatch.matches(sessions: sessions, workouts: legs, calendar: cal),
+                       [WorkoutMatch.Match(sessionID: "brick", minutes: 90)], "the run leg of the brick is not the separate run")
+    }
+
+    func testALabelledWorkoutUnderAMinuteSettlesNothingAndIsNotUsedAsAPlainOne() {
+        let sessions = [candidate("a", .run, day: 1, minutes: 20)]
+        XCTAssertTrue(WorkoutMatch.matches(sessions: sessions, workouts: [workout(.run, day: 1, minutes: 0.5, id: "a")], calendar: cal).isEmpty)
+        XCTAssertTrue(WorkoutMatch.matches(sessions: sessions, workouts: [workout(.run, day: 1, minutes: 0, id: "a")], calendar: cal).isEmpty)
+        XCTAssertTrue(WorkoutMatch.matches(sessions: sessions, workouts: [workout(.run, day: 1, minutes: -30, id: "a")], calendar: cal).isEmpty)
+    }
+
+    func testOneWorkoutNeverSettlesTwoSessionsAndTheSameSessionIsNeverSettledTwice() {
+        let twoRuns = [candidate("am", .run, day: 1, minutes: 30), candidate("pm", .run, day: 1, minutes: 30)]
+        let one = WorkoutMatch.matches(sessions: twoRuns, workouts: [workout(.run, day: 1, minutes: 60)], calendar: cal)
+        XCTAssertEqual(one.count, 1)
+        // The player's own workout and an unlabelled one of the same day: the session is settled once, by its own.
+        let both = WorkoutMatch.matches(
+            sessions: [candidate("a", .run, day: 1, minutes: 30)],
+            workouts: [workout(.run, day: 1, minutes: 25, id: "a"), workout(.run, day: 1, minutes: 40, hour: 18)], calendar: cal)
+        XCTAssertEqual(both, [WorkoutMatch.Match(sessionID: "a", minutes: 25)])
+        // The same candidate handed over twice still gets one answer per workout.
+        let dup = WorkoutMatch.matches(sessions: [candidate("a", .run, day: 1), candidate("a", .run, day: 1)],
+                                       workouts: [workout(.run, day: 1, minutes: 40)], calendar: cal)
+        XCTAssertEqual(dup.count, 1)
+    }
+
+    func testAWorkoutJustBeforeMidnightBelongsToItsOwnDay() {
+        let sessions = [candidate("mon", .run, day: 0, minutes: 30), candidate("tue", .run, day: 1, minutes: 30)]
+        let late = HealthWorkout(sport: .run, start: day(1).addingTimeInterval(-60), seconds: 1800)
+        XCTAssertEqual(WorkoutMatch.matches(sessions: sessions, workouts: [late], calendar: cal).map(\.sessionID), ["mon"])
+    }
+
+    func testASessionWithNoPlannedTimeStillNeedsTenMinutes() {
+        let sessions = [candidate("a", .swim, day: 1, minutes: 0)]
+        XCTAssertTrue(WorkoutMatch.matches(sessions: sessions, workouts: [workout(.swim, day: 1, minutes: 9)], calendar: cal).isEmpty)
+        XCTAssertEqual(WorkoutMatch.matches(sessions: sessions, workouts: [workout(.swim, day: 1, minutes: 10)], calendar: cal).count, 1)
+    }
+
     func testHealthActivityTypesMapToThePlansSports() {
         XCTAssertEqual(HealthWorkoutReader.sport(.swimming), .swim)
         XCTAssertEqual(HealthWorkoutReader.sport(.cycling), .bike)
@@ -181,6 +222,61 @@ final class PlanBrowsingTests: XCTestCase {
         }
     }
 
+    /// A session opened from a week the athlete browsed to names its own week, not the one today is in.
+    func testASessionFromABrowsedWeekKnowsItsOwnWeekNumber() throws {
+        let m = model(today: 16)
+        XCTAssertEqual(m.currentWeek, 3)
+        for offset in -2...9 {
+            let page = try XCTUnwrap(EngineBuilder.weekPage(m, offset: offset))
+            for s in page.days.flatMap(\.sessions) {
+                XCTAssertEqual(Demo.weekNumber(of: s, in: m), 3 + offset, "\(s.name) in \(page.title)")
+                XCTAssertEqual(page.title, "Week \(Demo.weekNumber(of: s, in: m)) of 12")
+            }
+        }
+        var undated = try XCTUnwrap(m.week.flatMap(\.sessions).first)
+        undated.scheduledDate = nil
+        XCTAssertEqual(Demo.weekNumber(of: undated, in: m), 3)
+    }
+
+    /// Every week of the plan, walked from every week: seven days in a row, no day twice, and the arrows agree with
+    /// what the next step returns.
+    func testWalkingTheWholePlanFromAnyWeekNeverSkipsOrRepeatsADay() throws {
+        for today in [0, 6, 7, 40, 82] {
+            let m = model(today: today)
+            var seen = Set<Date>()
+            var ids = Set<String>()
+            for offset in -m.weekIndex..<(12 - m.weekIndex) {
+                let page = try XCTUnwrap(EngineBuilder.weekPage(m, offset: offset), "today \(today), offset \(offset)")
+                XCTAssertEqual(page.days.count, 7)
+                for (i, d) in page.days.enumerated() {
+                    XCTAssertTrue(seen.insert(d.date).inserted, "a day shown twice")
+                    if i > 0 { XCTAssertEqual(cal.daysBetween(page.days[i - 1].date, d.date), 1) }
+                    XCTAssertEqual(d.isToday, cal.isDate(d.date, inSameDayAs: m.today))
+                    for s in d.sessions { XCTAssertTrue(ids.insert(s.engineID ?? "").inserted, "a session shown in two weeks") }
+                }
+                XCTAssertEqual(page.canGoBack, EngineBuilder.weekPage(m, offset: offset - 1) != nil)
+                XCTAssertEqual(page.canGoForward, EngineBuilder.weekPage(m, offset: offset + 1) != nil)
+            }
+            XCTAssertEqual(seen.count, 84)
+            XCTAssertEqual(ids, Set(m.plan?.weeks.flatMap(\.sessions).map(\.id) ?? []), "every session of the plan, once")
+        }
+    }
+
+    /// Yesterday on every day of the plan: never a day before the start, always exactly the day before, and the
+    /// same sessions the Week tab shows for that day.
+    func testYesterdayMatchesTheWeekTabOnEveryDayOfThePlan() throws {
+        for today in 0..<84 {
+            let m = model(today: today)
+            if today == 0 { XCTAssertTrue(m.yesterday.isEmpty); continue }
+            let before = day(today - 1)
+            for s in m.yesterday { XCTAssertEqual(s.scheduledDate.map { cal.startOfDay(for: $0) }, before, "today \(today)") }
+            let offset = before < (m.week.first?.date ?? before) ? -1 : 0
+            let page = try XCTUnwrap(EngineBuilder.weekPage(m, offset: offset))
+            let shown = page.days.first { cal.isDate($0.date, inSameDayAs: before) }?.sessions ?? []
+            XCTAssertEqual(m.yesterday.map(\.engineID), shown.map(\.engineID), "today \(today)")
+        }
+    }
+
     func testWeekWordsAreRelativeToThisWeek() {
         XCTAssertEqual(WeekBrowse.relativeLabel(offset: 0), "This week")
         XCTAssertEqual(WeekBrowse.relativeLabel(offset: 1), "Next week")
@@ -239,6 +335,57 @@ final class PlanBrowsingTests: XCTestCase {
         let again = await HealthMatchCoordinator.run(reader: reader, adapter: adapter, now: Date().addingTimeInterval(86_400))
         XCTAssertEqual(again, 0, "the same workout does not mark it done a second time")
         XCTAssertEqual(adapter.current(target).state, .planned)
+    }
+
+    /// Skipped sessions, sessions still to come and sessions already done are never touched by a workout.
+    func testAWorkoutNeverChangesASkippedADoneOrAFutureSession() async throws {
+        defer { DataEraser.eraseAll() }
+        DataEraser.eraseAll()
+        let realCal = EngineBuilder.calendar()
+        var d = SetupData()
+        d.hasOnboarded = true
+        d.raceChoice = .olympic
+        d.raceDate = realCal.addDays(70, to: Demo.today)
+        d.hoursPerWeek = 7
+        UserSetup.shared.data = d
+        UserDefaults.standard.set(realCal.addDays(-10, to: Demo.today), forKey: "brickline.demo.planStart")
+        let adapter = EngineAdapter.shared
+        let m = adapter.model
+        var known = Set<String>()
+        let all = (m.week.flatMap(\.sessions) + m.yesterday).filter { known.insert($0.engineID ?? "").inserted }
+        // One workout per session, each carrying that session's own id and its full planned time.
+        let workouts = all.compactMap { s -> HealthWorkout? in
+            guard let id = s.engineID, let date = s.scheduledDate else { return nil }
+            return HealthWorkout(sport: s.sport, start: min(realCal.startOfDay(for: date).addingTimeInterval(60), Date()),
+                                 seconds: Double(max(10, s.minutes)) * 60, sessionID: id)
+        }
+        let past = all.filter { s in s.scheduledDate.map { realCal.startOfDay(for: $0) <= m.today } ?? false }
+        let future = all.filter { s in s.scheduledDate.map { realCal.startOfDay(for: $0) > m.today } ?? false }
+        if let skip = past.first { adapter.skip(skip) }
+        if past.count > 1 { adapter.recordCompletion(of: past[1], minutes: 7, markedByHand: true) }
+
+        adapter.applyHealthMatches(workouts)
+
+        if let skip = past.first { XCTAssertEqual(adapter.current(skip).state, .skipped, "a skipped session stays skipped") }
+        if past.count > 1 {
+            let done = adapter.current(past[1])
+            XCTAssertEqual(done.doneMinutes, 7, "what the athlete recorded is not overwritten")
+            XCTAssertTrue(done.markedByHand)
+            XCTAssertFalse(done.matchedFromHealth)
+        }
+        for s in future { XCTAssertEqual(adapter.current(s).state, .planned, "\(s.name) is still to come") }
+        for s in past.dropFirst(2) { XCTAssertEqual(adapter.current(s).state, .done) }
+        // Running it again changes nothing.
+        XCTAssertEqual(adapter.applyHealthMatches(workouts), 0)
+    }
+
+    /// Delete everything forgets the take backs too, so nothing of the old plan decides anything in a new one.
+    func testDeleteEverythingForgetsWhichSessionsWereTakenBack() {
+        HealthMatchStore.save(["old-session"])
+        XCTAssertEqual(HealthMatchStore.load(), ["old-session"])
+        DataEraser.eraseAll()
+        XCTAssertTrue(HealthMatchStore.load().isEmpty)
+        XCTAssertTrue(EngineAdapter.shared.healthIgnored.isEmpty)
     }
 
     /// The phone player's own workout stays in Health after "Not done after all". It must not undo the take back.

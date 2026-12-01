@@ -196,9 +196,21 @@ final class PhonePlayer: ObservableObject {
             log.record("player", "boundary notifications", "skipped in smoke mode")
         } else {
             let allowed = await scheduler.requestAuthorization()
-            // Anything a run that was killed mid session left behind goes first. Allowed is only set after this wait,
-            // so a skip tapped during it schedules nothing that the sweep could then take away.
-            let stale = await scheduler.pendingIDs().filter { $0.hasPrefix(notificationPrefix) }
+            // This session may have been stopped, and another started, while the prompt was up. That one does its
+            // own sweep and scheduling: sweeping here would take away the notifications it has already placed.
+            guard isRunning, timeline.originalStart == startDate else {
+                notificationsAllowed = allowed
+                return
+            }
+            // Anything a run that was killed mid session left behind goes first. What this run placed itself (a skip
+            // tapped during the wait, when an earlier session already had permission) is not stale and is replaced
+            // by the scheduling below.
+            let found = await scheduler.pendingIDs()
+            guard isRunning, timeline.originalStart == startDate else {
+                notificationsAllowed = allowed
+                return
+            }
+            let stale = found.filter { $0.hasPrefix(notificationPrefix) && !issued.contains($0) }
             if !stale.isEmpty { scheduler.remove(ids: stale) }
             notificationsAllowed = allowed
             log.record("player", "notification authorization", "\(notificationsAllowed)", pass: notificationsAllowed)
@@ -258,6 +270,13 @@ final class PhonePlayer: ObservableObject {
         epoch += 1
         ticker?.invalidate()
         ticker = nil
+        // Catch up with the clock first. A stop can arrive before the ticker noticed a boundary (the app was just
+        // woken, or the tap landed between two ticks): the step, the sport of each leg and whether every step was
+        // done must come from the time that passed, not from the last tick.
+        if !isPaused {
+            for c in timeline.advance(to: clock()) { noteStepEntered(c.index + 1, at: c.boundary) }
+            stepIndex = timeline.stepIndex
+        }
         let end = timeline.endDate(at: clock())
         let done = timeline.activeSeconds(until: end)
         // A run inside the first minute is an accidental start: nothing is saved and nothing is marked done.

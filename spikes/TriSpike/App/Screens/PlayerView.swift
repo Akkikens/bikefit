@@ -21,6 +21,9 @@ struct PlayerView: View {
     @State private var count = ReadyCountdown.length
     /// The result the finish panel opened on, kept in case the player clears its own.
     @State private var finished: PhonePlayer.Result?
+    /// True once the athlete closed the ready screen. The cover takes a moment to slide away and the count keeps
+    /// running under it, so without this a session could start with no screen to stop it from.
+    @State private var leaving = false
 
     private var heroSize: CGFloat { min(160, max(72, hero)) }
     private var compact: Bool { typeSize.isAccessibilitySize }
@@ -58,18 +61,24 @@ struct PlayerView: View {
             count = countdown.remaining(at: Date())
             // With VoiceOver on nothing starts by itself: the athlete presses Start when ready.
             guard !voiceOver else { return }
-            while phase == .ready, !countdown.isDue(at: Date()) {
+            while ReadyGate.keepsCounting(started: started, leaving: leaving), !countdown.isDue(at: Date()) {
                 try? await Task.sleep(for: .milliseconds(100))
                 if Task.isCancelled { return }
                 count = countdown.remaining(at: Date())
             }
-            if phase == .ready { await begin() }
+            await begin()
         }
+    }
+
+    /// Closes the ready screen without starting anything.
+    private func leave() {
+        leaving = true
+        dismiss()
     }
 
     /// Starts the session once, from the countdown or the Start now button.
     private func begin() async {
-        guard !started else { return }
+        guard ReadyGate.mayStart(started: started, leaving: leaving) else { return }
         started = true
         phase = .running
         await player.start(name: session.name,
@@ -87,7 +96,7 @@ struct PlayerView: View {
     private var ready: some View {
         VStack(spacing: 0) {
             HStack {
-                Button { dismiss() } label: {
+                Button { leave() } label: {
                     Image(systemName: "xmark").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Close without starting")
@@ -149,7 +158,7 @@ struct PlayerView: View {
                         .background(BL.Player.accent, in: RoundedRectangle(cornerRadius: BL.Radius.primaryButton, style: .continuous))
                 }
                 .buttonStyle(PressScaleStyle())
-                Button { dismiss() } label: {
+                Button { leave() } label: {
                     Text("Not now")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(BL.Player.textPrimary)

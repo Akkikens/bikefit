@@ -181,8 +181,8 @@ struct SessionDetailView: View {
     /// Where this session sits in the plan, with the phase name explained.
     private var phaseLine: some View {
         HStack(spacing: BL.Space.s) {
-            CompactJargon(term: Demo.currentPhase.glossaryTerm, font: BLFont.meta, ink: BL.textSecondary, textHeight: 20)
-            Text(Demo.weekLabel).font(BLFont.meta).foregroundStyle(BL.textSecondary)
+            CompactJargon(term: Demo.phase(for: session).glossaryTerm, font: BLFont.meta, ink: BL.textSecondary, textHeight: 20)
+            Text(Demo.weekLabel(for: session)).font(BLFont.meta).foregroundStyle(BL.textSecondary)
             Spacer(minLength: 0)
         }
     }

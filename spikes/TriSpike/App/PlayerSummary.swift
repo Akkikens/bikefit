@@ -16,6 +16,13 @@ struct ReadyCountdown: Equatable {
     func isDue(at now: Date) -> Bool { remaining(at: now) == 0 }
 }
 
+/// Whether the ready screen may still start the session. Once the athlete closed it (Not now, or the cross) nothing
+/// starts, even though the count keeps running for the moment the screen takes to slide away.
+enum ReadyGate {
+    static func mayStart(started: Bool, leaving: Bool) -> Bool { !started && !leaving }
+    static func keepsCounting(started: Bool, leaving: Bool) -> Bool { mayStart(started: started, leaving: leaving) }
+}
+
 /// What the finish panel says, worked out from the player's result. Only what happened is claimed: whether every
 /// step was done, whether the time counted, and whether Health has the workout.
 struct PlayerSummary: Equatable {

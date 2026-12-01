@@ -266,6 +266,25 @@ enum Demo {
     }
     static var currentPhase: Phase { model.planBeginsOn != nil ? .base : phasePosition(of: currentWeek).phase }
 
+    /// The season week a session sits in, 1 based. A session from a week the athlete browsed to is not in the
+    /// current week, so its own date decides. Falls back to the current week when the date is not in the plan.
+    static func weekNumber(of session: Session, in m: EngineModel) -> Int {
+        guard m.planBeginsOn == nil, let date = session.scheduledDate, let first = m.week.first?.date else { return m.currentWeek }
+        let days = m.calendar.dateComponents([.day], from: m.calendar.startOfDay(for: first), to: m.calendar.startOfDay(for: date)).day ?? 0
+        let weeks = Int((Double(days) / 7).rounded(.down))
+        return min(max(1, m.currentWeek + weeks), max(1, m.totalWeeks))
+    }
+    /// "Week 7 of 12" for the week this session is in, or the base weeks line before the race plan starts.
+    static func weekLabel(for session: Session) -> String {
+        let m = model
+        if m.planBeginsOn != nil { return weekLabel }
+        return "Week \(weekNumber(of: session, in: m)) of \(m.totalWeeks)"
+    }
+    static func phase(for session: Session) -> Phase {
+        let m = model
+        return m.planBeginsOn != nil ? .base : phasePosition(of: weekNumber(of: session, in: m)).phase
+    }
+
     // MARK: Sessions
 
     /// The seven days of this week, Monday first, with the engine's sessions.

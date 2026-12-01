@@ -164,6 +164,120 @@ final class PlayerReentrancyTests: XCTestCase {
         XCTAssertEqual(scheduler.pending.count, 4)
     }
 
+    // MARK: A later session, when permission was already given
+
+    /// The prompt is only slow the first time. On a later session the player already holds permission, so a skip
+    /// that lands during the start's waits does schedule. The start's sweep must not leave that schedule half gone.
+    func testASkipDuringTheStartOfALaterSessionLeavesOneWholeSchedule() async {
+        await start("Earlier")
+        await player.stop(save: false)
+        XCTAssertTrue(scheduler.pending.isEmpty)
+        time = time.addingTimeInterval(120)
+        scheduler.onAuthorize = { [unowned self] in await self.player.skip(by: 1) }
+        await start("Later")
+        XCTAssertEqual(player.stepIndex, 1)
+        XCTAssertEqual(scheduler.pending.count, 2)
+        XCTAssertEqual(Set(scheduler.pending).count, 2, "no request is pending twice")
+        XCTAssertEqual(scheduler.pending.compactMap { scheduler.titles[$0] }, ["Step 3", "Session complete"])
+        await player.stop(save: false)
+        XCTAssertTrue(scheduler.pending.isEmpty, "the stop knows every request that is still out")
+    }
+
+    func testAPauseAndResumeDuringTheStartOfALaterSessionLeavesOneWholeSchedule() async {
+        await start("Earlier")
+        await player.stop(save: false)
+        time = time.addingTimeInterval(120)
+        scheduler.onAuthorize = { [unowned self] in
+            self.player.pause()
+            self.time = self.time.addingTimeInterval(20)
+            await self.player.resume()
+        }
+        await start("Later")
+        XCTAssertFalse(player.isPaused)
+        XCTAssertEqual(scheduler.pending.count, 3)
+        XCTAssertEqual(Set(scheduler.pending).count, 3)
+        await player.stop(save: false)
+        XCTAssertTrue(scheduler.pending.isEmpty)
+    }
+
+    /// A session stopped while its prompt was still up, and another started in its place. When the first start
+    /// wakes it must leave the second session's notifications alone.
+    func testAStartThatWakesAfterItsSessionWasReplacedTakesNothingFromTheNewSession() async {
+        scheduler.onAuthorize = { [unowned self] in
+            await self.player.stop(save: false)
+            self.time = self.time.addingTimeInterval(5)
+            await self.start("Second", self.steps(2, prefix: "Other"))
+            XCTAssertEqual(self.scheduler.pending.count, 2)
+        }
+        await player.start(name: "First", sport: .run, steps: steps(5), engineID: "id-First")
+        XCTAssertEqual(player.sessionName, "Second")
+        XCTAssertTrue(player.isRunning)
+        XCTAssertEqual(scheduler.pending.compactMap { scheduler.titles[$0] }, ["Other 2", "Session complete"],
+                       "the second session still has both of its notifications")
+        await player.stop(save: false)
+        XCTAssertTrue(scheduler.pending.isEmpty)
+    }
+
+    /// Many taps in a row, each landing while a request from the one before is still on its way.
+    func testAChainOfSkipsEachLandingMidRequestEndsWithOnlyTheLastSchedule() async {
+        var left = 3
+        func hook() -> ((String) async -> Void) {
+            { [unowned self] _ in
+                left -= 1
+                if left > 0 { self.scheduler.onAdd = hook() }
+                await self.player.skip(by: 1)
+            }
+        }
+        scheduler.onAdd = hook()
+        await player.start(name: "Long", sport: .run, steps: steps(6), engineID: "id-Long")
+        XCTAssertEqual(player.stepIndex, 3)
+        XCTAssertEqual(scheduler.pending.count, 3, "boundaries after steps 4, 5 and 6")
+        XCTAssertEqual(Set(scheduler.pending.map(run(of:))).count, 1)
+        XCTAssertEqual(scheduler.pending.compactMap { scheduler.titles[$0] }, ["Step 5", "Step 6", "Session complete"])
+        await player.stop(save: false)
+        XCTAssertTrue(scheduler.pending.isEmpty)
+    }
+
+    /// The session runs out by itself (the last boundary passes) while nothing else is touched.
+    func testASessionThatRunsOutIsSavedInFullAndLeavesNoNotifications() async {
+        await start()
+        time = time.addingTimeInterval(1801)
+        await player.stop(save: true)
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertEqual(player.lastResult?.completed, true)
+        XCTAssertEqual(player.lastResult?.seconds ?? 0, 1800, accuracy: 0.5, "never more than the plan")
+        XCTAssertEqual(player.lastResult?.stepsReached, 3)
+        XCTAssertEqual(player.lastResult?.saving, false)
+        XCTAssertTrue(scheduler.pending.isEmpty)
+    }
+
+    /// A brick whose sport change passed while no tick ran: the stop still splits the ride from the run where the
+    /// plan changed sport, so Health gets a ride and a run and not one long ride.
+    func testAStopThatArrivesBeforeTheTickStillSplitsABrickAtTheSportChange() async {
+        let brick = [PhonePlayer.Step(name: "Ride", seconds: 600, sport: .bike), PhonePlayer.Step(name: "Run", seconds: 600, sport: .run)]
+        let began = time
+        await player.start(name: "Brick", sport: .bike, steps: brick, engineID: "id-Brick")
+        time = time.addingTimeInterval(900)
+        await player.stop(save: true)
+        let legs = saved.first?.legs ?? []
+        XCTAssertEqual(legs.map(\.sport), [.bike, .run])
+        XCTAssertEqual(legs.first?.end, began.addingTimeInterval(600))
+        XCTAssertEqual(legs.last?.start, began.addingTimeInterval(600))
+        XCTAssertEqual(legs.last?.end, began.addingTimeInterval(900))
+        XCTAssertEqual(player.lastResult?.completed, false)
+        XCTAssertEqual(player.lastResult?.stepsReached, 2)
+    }
+
+    // MARK: Closing the ready screen
+
+    func testNothingStartsOnceTheReadyScreenWasClosed() {
+        XCTAssertTrue(ReadyGate.mayStart(started: false, leaving: false))
+        XCTAssertFalse(ReadyGate.mayStart(started: false, leaving: true), "Not now, then the count reaches zero under the closing screen")
+        XCTAssertFalse(ReadyGate.mayStart(started: true, leaving: false), "Start now twice")
+        XCTAssertFalse(ReadyGate.keepsCounting(started: false, leaving: true))
+        XCTAssertFalse(ReadyGate.keepsCounting(started: true, leaving: false))
+    }
+
     // MARK: Stop
 
     func testAStopInTheFirstMinuteSavesNothing() async {
