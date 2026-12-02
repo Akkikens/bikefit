@@ -1,62 +1,63 @@
 import SwiftUI
 
 /// "What to expect on race day": a plain walk through the race for people who have never done one, then a gear
-/// list split into what you need and what is nice to have. Ticks survive relaunch.
+/// list split into what you need and what is nice to have. Reading text on the canvas; only the gear lists, which
+/// you tick, sit on a surface. Ticks survive relaunch.
 struct RaceGuideView: View {
     var race: RaceChoice
     @AppStorage("race.gear.checked") private var checkedRaw = ""
-    @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = 24
+    @ScaledMetric(relativeTo: .body) private var markSize: CGFloat = 22
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BL.Space.sectionGap) {
                 Text("A first timer's guide to \(race.title.lowercased()) race day. Nothing here is a rule you must pass. It is what usually happens, so nothing surprises you.")
-                    .font(.subheadline).foregroundStyle(BL.textSecondary)
+                    .font(BLFont.body).foregroundStyle(BL.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 ForEach(RaceDayGuide.sections(for: race)) { section in
-                    sectionCard(section)
+                    reading(section)
                 }
 
-                VStack(alignment: .leading, spacing: BL.Space.s) {
-                    SectionLabel(text: "Gear: what you need")
+                VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+                    SectionHeading("Gear: what you need")
                     Text(RaceDayGuide.gearIntro)
-                        .font(.subheadline).foregroundStyle(BL.textSecondary)
+                        .font(BLFont.body).foregroundStyle(BL.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, BL.Space.xs)
                     gearList("Need", RaceDayGuide.requiredGear)
                 }
-                VStack(alignment: .leading, spacing: BL.Space.s) {
-                    SectionLabel(text: "Gear: nice to have")
+                VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+                    SectionHeading("Gear: nice to have")
                     gearList("Nice", RaceDayGuide.niceToHaveGear)
                 }
             }
+            .frame(maxWidth: BL.Space.readingWidth, alignment: .leading)
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, BL.Space.gutter)
             .padding(.top, BL.Space.s)
-            .padding(.bottom, BL.Space.l)
+            .padding(.bottom, BL.Space.xl)
         }
         .background(BL.background.ignoresSafeArea())
         .navigationTitle("What to expect")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbarTitleDisplayMode(.inline)
     }
 
-    private func sectionCard(_ s: RaceDayGuide.Section) -> some View {
-        VStack(alignment: .leading, spacing: BL.Space.s) {
-            HStack(spacing: BL.Space.s) {
-                Image(systemName: s.symbol).foregroundStyle(BL.textSecondary).frame(width: glyphWidth)
-                    .accessibilityHidden(true)
-                Text(s.title).font(.headline).foregroundStyle(BL.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            ForEach(s.lines, id: \.self) { line in
-                Text(line).font(.subheadline).foregroundStyle(BL.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let term = s.term {
-                CompactJargon(term: term, label: s.termLabel, font: .subheadline, ink: BL.textSecondary, textHeight: 20)
+    /// One part of the day: a heading, then its paragraphs.
+    private func reading(_ s: RaceDayGuide.Section) -> some View {
+        VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+            SectionHeading(s.title)
+            VStack(alignment: .leading, spacing: BL.Space.m) {
+                ForEach(s.lines, id: \.self) { line in
+                    Text(line).font(BLFont.body).foregroundStyle(BL.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let term = s.term {
+                    JargonText(term: term, label: s.termLabel, font: BLFont.body)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     // MARK: Gear
@@ -66,8 +67,10 @@ struct RaceGuideView: View {
     private func key(_ list: String, _ item: String) -> String { list + "\u{1F}" + item }
 
     private func gearList(_ list: String, _ items: [RaceDayGuide.Gear]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+        // The check mark is drawn a fifth wider than its point size.
+        let textEdge = markSize * 1.2 + BL.Space.m
+        return RowGroup(dividerInset: BL.Space.rowH + textEdge, padded: false) {
+            ForEach(items) { item in
                 VStack(alignment: .leading, spacing: 0) {
                     ChecklistRow(text: item.name, done: Binding(
                         get: { checkedKeys.contains(key(list, item.name)) },
@@ -77,14 +80,15 @@ struct RaceGuideView: View {
                             checkedRaw = keys.sorted().joined(separator: "\n")
                         }))
                     if let note = item.note {
-                        Text(note).font(.footnote).foregroundStyle(BL.textSecondary)
-                            .padding(.leading, 34).padding(.bottom, 6)
+                        Text(note).font(BLFont.caption).foregroundStyle(BL.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
+                            .padding(.leading, textEdge)
+                            .padding(.top, -BL.Space.xs)
+                            .padding(.bottom, BL.Space.rowV)
                     }
                 }
-                if i < items.count - 1 { Divider().overlay(BL.separator).padding(.leading, 34) }
+                .padding(.horizontal, BL.Space.rowH)
             }
         }
-        .card()
     }
 }
