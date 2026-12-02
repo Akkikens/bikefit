@@ -24,7 +24,7 @@ shot() { # name, wait seconds, launch args...
   xcrun simctl io "$UDID" screenshot --display="${SHOT_DISPLAY:-1}" "$OUT/$name.png" >/dev/null 2>&1 && echo "ok $name"
 }
 
-for i in 0 1 2 3 4 5 6 7 8; do shot "onboarding-$i" 3 -screenOnboarding $i; done
+for i in 0 1 2 3 4 5; do shot "onboarding-$i" 3 -screenOnboarding $i; done
 shot today 3 -screen today -readinessFixture onTrack
 shot today-below 3 -screen today -readinessFixture below
 shot today-calibrating 3 -screen today -readinessFixture calibrating

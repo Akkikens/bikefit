@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Step 5: where you start. Three plain questions, no wrong answers. They decide how gentle the first weeks are.
+/// Step 3: where you start. Three plain questions, no wrong answers. They decide how gentle the first weeks are.
 struct OnboardingStartStep: View {
     @ObservedObject var setup: UserSetup
 
@@ -19,21 +19,15 @@ struct OnboardingStartStep: View {
     }
 
     private func questionBlock(_ q: StartQuestion) -> some View {
-        VStack(alignment: .leading, spacing: BL.Space.m) {
-            Label(q.title, systemImage: q.symbol)
-                .blLabel()
-                .foregroundStyle(BL.textSecondary)
-                .accessibilityAddTraits(.isHeader)
+        OBSection(heading: q.title, sport: q.sport) {
             Text(q.prompt)
-                .font(.body)
+                .font(BLFont.body)
                 .foregroundStyle(BL.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: BL.Space.cardGap) {
+                .padding(.bottom, BL.Space.xs)
+            RowGroup {
                 ForEach(StartAbility.allCases) { ability in
-                    OBChoiceCard(selected: point.ability(q) == ability, action: { choose(q, ability) }) {
-                        Text(q.answer(ability)).font(.body.weight(.medium)).foregroundStyle(BL.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    ChoiceRow(selected: point.ability(q) == ability, title: q.answer(ability)) { choose(q, ability) }
                 }
             }
         }
@@ -45,36 +39,71 @@ struct OnboardingStartStep: View {
         setup.data.startingPoint = p
     }
 
+    /// What the answers mean for the plan, in full, at the end of the page. The pinned line above the button
+    /// carries the short version while the questions are being answered.
     private var result: some View {
-        VStack(alignment: .leading, spacing: BL.Space.s) {
-            Label(point.headline, systemImage: point.needsGentleStart ? "leaf" : "checkmark.circle")
-                .font(.headline)
-                .foregroundStyle(BL.textPrimary)
+        VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+            SectionHeading(point.headline)
             Text(point.detail)
-                .font(.subheadline)
-                .foregroundStyle(BL.textSecondary)
+                .font(BLFont.body)
+                .foregroundStyle(BL.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(point.helpLines, id: \.self) { line in
-                Text(line).font(.subheadline).foregroundStyle(BL.textSecondary)
+                Text(line).font(BLFont.body).foregroundStyle(BL.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let note = setup.data.gentleRaceNote {
-                Text(note).font(.subheadline.weight(.medium)).foregroundStyle(BL.textPrimary)
+                Text(note).font(BLFont.bodyEmphasis).foregroundStyle(BL.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(setup.data.gentleRaceAlternatives.reversed()) { race in
                     Button("Choose \(race.title)") { setup.data.raceChoice = race }
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(BL.accent)
-                        .frame(minHeight: 44, alignment: .leading)
+                        .buttonStyle(SecondaryButtonStyle(compact: true))
                         .accessibilityHint("Changes your race to \(race.title)")
                 }
             }
             if point.anyAnswered {
-                JargonText(term: .base, label: "What is a base phase?", font: .subheadline, ink: BL.textSecondary)
+                JargonText(term: .base, label: "What is a base phase?", font: BLFont.caption, ink: BL.textSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
         .accessibilityElement(children: .contain)
+    }
+
+    /// The result in one compact line, pinned above the Next button. It keeps two lines of room so the bar
+    /// never changes height as answers come in.
+    struct ResultLine: View {
+        var point: StartingPoint
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @ScaledMetric(relativeTo: .subheadline) private var twoLines: CGFloat = 40
+
+        private var text: String {
+            guard point.anyAnswered else { return "Answer the questions above, or skip. Without them the plan follows the experience you picked." }
+            return point.headline + "."
+        }
+
+        var body: some View {
+            HStack(alignment: .firstTextBaseline, spacing: BL.Space.s) {
+                if point.anyAnswered {
+                    Image(systemName: point.needsGentleStart ? "leaf" : "checkmark.circle")
+                        .font(BLFont.secondary.weight(.semibold))
+                        .foregroundStyle(BL.textPrimary)
+                        .accessibilityHidden(true)
+                }
+                Text(text)
+                    .font(point.anyAnswered ? BLFont.secondary.weight(.semibold) : BLFont.secondary)
+                    .foregroundStyle(point.anyAnswered ? BL.textPrimary : BL.textSecondary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+            }
+            .frame(maxWidth: .infinity, minHeight: twoLines, alignment: .leading)
+            .animation(Motion(reduce: reduceMotion).quick, value: text)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+private extension StartQuestion {
+    var sport: Sport {
+        switch self { case .swim: .swim; case .bike: .bike; case .run: .run }
     }
 }

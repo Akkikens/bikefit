@@ -1,8 +1,12 @@
 import SwiftUI
 
-/// Step 3: pick a race distance, a date and an optional name, with live feedback on the lead time.
+/// Step 1: pick a race distance, a date and an optional name, with a live read on the lead time.
 struct OnboardingRaceStep: View {
     @ObservedObject var setup: UserSetup
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.obInSheet) private var inSheet
+    /// Room for the longest race description, so picking another race never moves the rows under it.
+    @ScaledMetric(relativeTo: .footnote) private var blurbHeight: CGFloat = 54
 
     private var weeks: Int { OBPlan.weeksUntil(setup.data.raceDate) }
 
@@ -10,80 +14,51 @@ struct OnboardingRaceStep: View {
         OBPage(title: "Your race",
                why: "The distance and the date decide how long your plan is and how it ramps up.") {
             VStack(alignment: .leading, spacing: BL.Space.sectionGap) {
-                VStack(spacing: BL.Space.cardGap) {
-                    ForEach(RaceChoice.allCases) { race in
-                        let selected = setup.data.raceChoice == race
-                        OBChoiceCard(selected: selected, action: { setup.data.raceChoice = race }) {
-                            VStack(alignment: .leading, spacing: BL.Space.xs) {
-                                Text(race.title).font(.headline).foregroundStyle(BL.textPrimary)
-                                Text(race.summary).font(.subheadline.weight(.medium)).foregroundStyle(BL.textPrimary)
-                                // The picked race says more about itself, so all three fit above the date.
-                                if selected {
-                                    Text(race.blurb).font(.subheadline).foregroundStyle(BL.textSecondary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Text("Most plans run \(race.typicalWeeks).")
-                                        .font(.footnote).foregroundStyle(BL.textSecondary)
-                                }
+                VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+                    RowGroup {
+                        ForEach(RaceChoice.allCases) { race in
+                            ChoiceRow(selected: setup.data.raceChoice == race, title: race.title, detail: race.summary) {
+                                setup.data.raceChoice = race
                             }
                         }
                     }
+                    // The picked race says more about itself here, so the list stays short.
+                    OBNote("\(setup.data.raceChoice.blurb) Most plans run \(setup.data.raceChoice.typicalWeeks).")
+                        .padding(.horizontal, BL.Space.rowH)
+                        .frame(minHeight: blurbHeight, alignment: .top)
                 }
 
-                if !setup.data.noRaceYet {
-                    VStack(alignment: .leading, spacing: BL.Space.l) {
-                        VStack(alignment: .leading, spacing: BL.Space.m) {
+                VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+                    RowGroup {
+                        OBToggleRow(title: "I have no race yet",
+                                    detail: "Skip the date. You get 12 weeks of mostly easy training to start with.",
+                                    isOn: $setup.data.noRaceYet)
+                        if !setup.data.noRaceYet {
                             DatePicker("Race date", selection: $setup.data.raceDate, in: OBPlan.dateRange, displayedComponents: .date)
-                                .font(.body.weight(.medium))
-                                .frame(minHeight: 44)
-                            Divider().overlay(BL.separator)
+                                .font(BLFont.body)
+                                .foregroundStyle(BL.textPrimary)
+                                .tint(BL.accent)
                             TextField("Race name (optional)", text: $setup.data.raceName)
-                                .font(.body)
+                                .font(BLFont.body)
+                                .foregroundStyle(BL.textPrimary)
                                 .textInputAutocapitalization(.words)
                                 .submitLabel(.done)
-                                .frame(minHeight: 44)
-                        }
-                        .card()
-
-                        if weeks < 1 {
-                            // Too close for a plan: said as a warning, with the way out right under it.
-                            VStack(alignment: .leading, spacing: BL.Space.m) {
-                                Label(feedback, systemImage: "exclamationmark.triangle")
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(BL.warning)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Button("Train without a race date") { setup.data.noRaceYet = true }
-                                    .buttonStyle(SecondaryButtonStyle())
-                            }
-                        } else {
-                            HStack(alignment: .top, spacing: BL.Space.m) {
-                                Image(systemName: "calendar.badge.clock")
-                                    .font(.title3)
-                                    .foregroundStyle(BL.textPrimary)
-                                    .accessibilityHidden(true)
-                                Text(feedback)
-                                    .font(.subheadline)
-                                    .foregroundStyle(BL.textPrimary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .accessibilityElement(children: .combine)
                         }
                     }
+                    VStack(alignment: .leading, spacing: BL.Space.xs) {
+                        if setup.data.noRaceYet {
+                            OBNote("You can pick a race later. The distance you chose above is the one you are working toward.")
+                        } else if weeks < 1 {
+                            // In the flow the warning sits right above the button it disables.
+                            if inSheet { TooCloseWarning() }
+                        } else {
+                            OBNote(Self.feedback(setup.data))
+                        }
+                        JargonText(term: .base, label: "What is a base phase?", font: BLFont.caption, ink: BL.textSecondary)
+                    }
+                    .padding(.horizontal, BL.Space.rowH)
                 }
-
-                VStack(alignment: .leading, spacing: BL.Space.s) {
-                    OBToggleRow(title: "I have no race yet",
-                                detail: "Skip the date. You get 12 weeks of mostly easy training to start with.",
-                                isOn: $setup.data.noRaceYet)
-                    JargonText(term: .base, label: "What is a base phase?", font: .subheadline, ink: BL.textSecondary)
-                }
-                .card()
-
-                if setup.data.noRaceYet {
-                    Text("You can pick a race later. The distance you chose above is the one you are working toward.")
-                        .font(.subheadline)
-                        .foregroundStyle(BL.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                .animation(Motion(reduce: reduceMotion).layout, value: setup.data.noRaceYet)
             }
         }
         .onAppear {
@@ -93,14 +68,19 @@ struct OnboardingRaceStep: View {
         }
     }
 
+    /// A race date closer than a week cannot carry a plan.
+    static func dateTooClose(_ data: SetupData) -> Bool {
+        !data.noRaceYet && OBPlan.weeksUntil(data.raceDate) < 1
+    }
+
+    static let tooClose = "Your race is less than 1 week away. That is too close for a plan. Pick a later date to go on, or train without a race date."
+
     /// Live read on the lead time, in plain words.
-    private var feedback: String {
-        let w = weeks
-        let race = setup.data.raceChoice
+    static func feedback(_ data: SetupData) -> String {
+        let w = OBPlan.weeksUntil(data.raceDate)
+        let race = data.raceChoice
         let range = race.obWeeksRange
-        if w < 1 {
-            return "Your race is less than 1 week away. That is too close for a plan. Pick a later date to go on, or train without a race date."
-        }
+        if w < 1 { return tooClose }
         let away = "\(OBFormat.plural(w, "week", "weeks")) away"
         if w < range.lowerBound {
             var text = "Only \(away): the plan will be short and focused."
@@ -114,5 +94,16 @@ struct OnboardingRaceStep: View {
             return "\(away): plenty of time, so the plan has a long, easy start."
         }
         return "\(away): a good fit for \(race.obPlanPhrase)."
+    }
+
+    /// Too close for a plan: said as a warning, where the way on is blocked.
+    struct TooCloseWarning: View {
+        var body: some View {
+            Label(OnboardingRaceStep.tooClose, systemImage: "exclamationmark.triangle")
+                .font(BLFont.secondary.weight(.medium))
+                .foregroundStyle(BL.warning)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }

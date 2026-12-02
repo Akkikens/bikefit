@@ -1,18 +1,20 @@
 import SwiftUI
 import UIKit
 
-// Shared pieces for the onboarding steps: page scaffold, choice row, day circles, toggle row,
+// Shared pieces for the onboarding steps: page scaffold, section, note, day circles, toggle row,
 // and the local plan preview math. Nothing here touches the network or the real plan engine.
 
 // MARK: Page scaffold
 
 /// One onboarding screen: the title in the screen title voice, one plain sentence on why we ask, then the content.
+/// Inside an edit sheet the navigation bar already carries the title, so the page leaves it out.
 struct OBPage<Content: View>: View {
     private let title: String
-    private let why: String
+    private let why: String?
     private let content: Content
+    @Environment(\.obInSheet) private var inSheet
 
-    init(title: String, why: String, @ViewBuilder content: () -> Content) {
+    init(title: String, why: String? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.why = why
         self.content = content()
@@ -20,60 +22,68 @@ struct OBPage<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: BL.Space.sectionGap) {
-            VStack(alignment: .leading, spacing: BL.Space.s) {
-                Text(title)
-                    .font(BLFont.screenTitle)
-                    .foregroundStyle(BL.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Text(why)
-                    .font(BLFont.body)
-                    .foregroundStyle(BL.textSecondary)
-                    .lineSpacing(2)
-                    .fixedSize(horizontal: false, vertical: true)
+            if !inSheet || why != nil {
+                VStack(alignment: .leading, spacing: BL.Space.s) {
+                    if !inSheet {
+                        Text(title)
+                            .font(BLFont.screenTitle)
+                            .foregroundStyle(BL.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    if let why {
+                        Text(why)
+                            .font(BLFont.body)
+                            .foregroundStyle(BL.textSecondary)
+                            .lineSpacing(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, BL.Space.l)
+        .padding(.top, inSheet ? BL.Space.s : BL.Space.l)
     }
 }
 
-/// A section head inside an onboarding page.
-struct OBSectionLabel: View {
+private struct OBInSheetKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True when a setup step is shown alone in an edit sheet instead of inside the setup flow.
+    var obInSheet: Bool {
+        get { self[OBInSheetKey.self] }
+        set { self[OBInSheetKey.self] = newValue }
+    }
+}
+
+/// A small note under a group or a control: footnote size, secondary ink, wraps freely.
+struct OBNote: View {
     var text: String
-    var body: some View { SectionHeading(text) }
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text)
+            .font(BLFont.caption)
+            .foregroundStyle(BL.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
 }
 
-// MARK: Choice card
-
-/// A selectable row on a group. The mark at its end is always there: an empty circle, or a filled check in the
-/// accent when chosen. Choosing never changes the row's size or draws a border, and it ticks once.
-struct OBChoiceCard<Content: View>: View {
-    private let selected: Bool
-    private let action: () -> Void
-    private let content: Content
-
-    init(selected: Bool, action: @escaping () -> Void, @ViewBuilder content: () -> Content) {
-        self.selected = selected
-        self.action = action
-        self.content = content()
-    }
+/// A question inside a step: its heading with the content 8 pt beneath, so the 32 pt gap sits above the heading.
+struct OBSection<Content: View>: View {
+    var heading: String
+    var sport: Sport? = nil
+    @ViewBuilder var content: Content
 
     var body: some View {
-        Button(action: action) {
-            HStack(alignment: .center, spacing: BL.Space.m) {
-                content
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                ChoiceMark(selected: selected)
+        VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+            HStack(alignment: .center, spacing: BL.Space.s) {
+                if let sport { SportDisc(sport: sport, size: 28).accessibilityHidden(true) }
+                SectionHeading(heading)
             }
-            .group()
-            .contentShape(RoundedRectangle(cornerRadius: BL.Radius.group, style: .continuous))
+            content
         }
-        .buttonStyle(CardPressStyle())
-        .sensoryFeedback(.selection, trigger: selected) { _, now in now }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }
 
@@ -241,6 +251,8 @@ struct OBFirstWeekItem: Identifiable {
     let name: String
     let minutes: Int
     let isTest: Bool
+    /// The session's steps, so the preview can draw it as a chart.
+    var steps: [PlanStep] = []
 }
 
 /// The plan preview. Every number comes from the engine through `EngineAdapter.preview`, so the preview, Today and
@@ -307,7 +319,7 @@ enum OBPlan {
         let cal = m.calendar
         return m.firstWeekSessions.enumerated().map { i, s in
             let day = s.scheduledDate.map { cal.component(.weekday, from: $0) } ?? 2
-            return OBFirstWeekItem(id: i, day: day, sport: s.sport, name: s.name, minutes: s.minutes, isTest: s.isTest)
+            return OBFirstWeekItem(id: i, day: day, sport: s.sport, name: s.name, minutes: s.minutes, isTest: s.isTest, steps: s.steps)
         }
     }
 }

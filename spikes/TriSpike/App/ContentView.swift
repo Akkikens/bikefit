@@ -155,6 +155,7 @@ enum LaunchArgs {
 ///                                     `.shotScroll()` or `.remembersScroll(_:)` on their root scroll view)
 ///   -screenDetail                     handled by TodayView
 ///   -screenOnboarding N               show onboarding at step N (0 based), even if setup is done
+///                                     (0 Welcome, 1 Your race, 2 Your week, 3 Where you start, 4 Your devices, 5 Your plan)
 ///   -screenGlossary <term>            glossary sheet for a Term raw value, over Today
 ///   -screenConnections                open the Connections screen (You tab)
 ///   -tracker appleWatch|whoop|oura|garmin|otherWatch|phoneOnly   (a comma list picks several: -tracker appleWatch,oura)
@@ -211,8 +212,6 @@ final class LaunchConfig {
             let chosen = Self.devices(fromList: v)
             if !chosen.isEmpty { setup.data.devices = DeviceSelection.normalized(chosen) }
         }
-        // Frames of the later steps are taken as if the safety note was already read.
-        if let step, step > 2 { setup.data.acknowledged = true }
         let skips = LaunchArgs.hasFlag("-skipOnboarding")
             || requestedTab != nil
             || playerSmoke

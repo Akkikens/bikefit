@@ -1,12 +1,17 @@
 import SwiftUI
 
-/// Step 4: experience, hours per week, training days, pool days.
+/// Step 2: experience, hours per week, training days, pool days.
 struct OnboardingAboutYouStep: View {
     @ObservedObject var setup: UserSetup
     @State private var showMinimumNote = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var type
+    @ScaledMetric(relativeTo: .largeTitle) private var hoursSize: CGFloat = 56
+    /// Room for the longest note about the hours, so stepping never moves what is under it.
+    @ScaledMetric(relativeTo: .footnote) private var hoursNoteHeight: CGFloat = 72
 
     var body: some View {
-        OBPage(title: "Your experience and time",
+        OBPage(title: "Your week",
                why: "Your experience and your free time decide how much training fits in your week.") {
             VStack(alignment: .leading, spacing: BL.Space.sectionGap) {
                 experience
@@ -20,84 +25,65 @@ struct OnboardingAboutYouStep: View {
     // MARK: Experience
 
     private var experience: some View {
-        VStack(alignment: .leading, spacing: BL.Space.m) {
-            OBSectionLabel(text: "Your experience")
-            VStack(spacing: BL.Space.cardGap) {
+        OBSection(heading: "Your experience") {
+            RowGroup {
                 ForEach(ExperienceChoice.allCases) { level in
-                    OBChoiceCard(selected: setup.data.experience == level, action: { setup.data.experience = level }) {
-                        VStack(alignment: .leading, spacing: BL.Space.xs) {
-                            Text(level.title).font(.headline).foregroundStyle(BL.textPrimary)
-                            Text(level.blurb).font(.subheadline).foregroundStyle(BL.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                    ChoiceRow(selected: setup.data.experience == level, title: level.title, detail: level.blurb) {
+                        setup.data.experience = level
                     }
                 }
             }
-            Text("Pick the easier option if you are unsure. You can change it later.")
-                .font(.footnote)
-                .foregroundStyle(BL.textSecondary)
+            OBNote("Pick the easier option if you are unsure. You can change it later.")
+                .padding(.horizontal, BL.Space.rowH)
         }
     }
 
     // MARK: Hours
 
     private var hours: some View {
-        VStack(alignment: .leading, spacing: BL.Space.m) {
-            OBSectionLabel(text: "Time you can train")
-            VStack(alignment: .leading, spacing: BL.Space.m) {
-                HStack(spacing: BL.Space.m) {
-                    Text("\(setup.data.hoursPerWeek) hours per week")
-                        .font(BLFont.readoutValue)
-                        .foregroundStyle(BL.textPrimary)
-                        .accessibilityHidden(true)
-                    Spacer(minLength: BL.Space.s)
-                    hoursButton(symbol: "minus", label: "Fewer hours", delta: -1)
-                    hoursButton(symbol: "plus", label: "More hours", delta: 1)
-                }
-                // One adjustable control for VoiceOver, like a system stepper: swipe up for more, down for fewer.
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Hours you can train each week")
-                .accessibilityValue("\(setup.data.hoursPerWeek) hours per week")
-                .accessibilityHint("Swipe up or down to change. Plans run from \(HoursStepper.range.lowerBound) to \(HoursStepper.range.upperBound) hours.")
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: setup.data.hoursPerWeek = HoursStepper.stepped(setup.data.hoursPerWeek, by: 1)
-                    case .decrement: setup.data.hoursPerWeek = HoursStepper.stepped(setup.data.hoursPerWeek, by: -1)
-                    @unknown default: break
+        let value = setup.data.hoursPerWeek
+        let stepper = Stepper("Hours you can train each week", value: $setup.data.hoursPerWeek, in: HoursStepper.range)
+            .labelsHidden()
+            .accessibilityValue("\(value) hours per week")
+            .accessibilityHint("Plans run from \(HoursStepper.range.lowerBound) to \(HoursStepper.range.upperBound) hours.")
+        let numeral = HStack(alignment: .firstTextBaseline, spacing: BL.Space.s) {
+            Text("\(value)")
+                .font(BLFont.display(min(hoursSize, 84)))
+                .tracking(BLFont.displayTracking)
+                .foregroundStyle(BL.textPrimary)
+                .contentTransition(.numericText(value: Double(value)))
+                .animation(Motion(reduce: reduceMotion).quick, value: value)
+            Text("hours per week")
+                .font(BLFont.unit)
+                .foregroundStyle(BL.textSecondary)
+        }
+        .accessibilityHidden(true)
+
+        return OBSection(heading: "Time you can train") {
+            Group {
+                if type.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: BL.Space.m) { numeral; stepper }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    HStack(alignment: .center, spacing: BL.Space.m) {
+                        numeral
+                        Spacer(minLength: BL.Space.s)
+                        stepper
                     }
                 }
-                .sensoryFeedback(.selection, trigger: setup.data.hoursPerWeek)
-                Text(hoursNote)
-                    .font(.subheadline)
-                    .foregroundStyle(BL.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Plans run from 3 to 16 hours per week.")
-                    .font(.footnote)
-                    .foregroundStyle(BL.textSecondary)
             }
-            .card()
+            .group()
+            // A tick for each hour, and a firmer one when the end of the range is reached.
+            .sensoryFeedback(trigger: value) { _, now in
+                now == HoursStepper.range.lowerBound || now == HoursStepper.range.upperBound ? .warning : .selection
+            }
+            VStack(alignment: .leading, spacing: BL.Space.xs) {
+                OBNote(hoursNote)
+                OBNote("Plans run from 3 to 16 hours per week.")
+            }
+            .padding(.horizontal, BL.Space.rowH)
+            .frame(minHeight: hoursNoteHeight, alignment: .top)
         }
-    }
-
-    /// A 44 pt button that changes the weekly hours by one, inside the 3 to 16 range.
-    private func hoursButton(symbol: String, label: String, delta: Int) -> some View {
-        let next = setup.data.hoursPerWeek + delta
-        let allowed = HoursStepper.range.contains(next)
-        return Button {
-            if allowed { setup.data.hoursPerWeek = next }
-        } label: {
-            Image(systemName: symbol)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(allowed ? BL.textPrimary : BL.textSecondary.opacity(0.5))
-                .frame(width: 44, height: 44)
-                .background(BL.background, in: RoundedRectangle(cornerRadius: BL.Radius.chip, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: BL.Radius.chip, style: .continuous).strokeBorder(BL.separator, lineWidth: 1))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScaleStyle(scale: 0.94, haptic: false))
-        .disabled(!allowed)
-        .accessibilityLabel(label)
-        .accessibilityValue("\(setup.data.hoursPerWeek) hours per week")
     }
 
     /// A plain note on what is realistic for this race.
@@ -119,28 +105,22 @@ struct OnboardingAboutYouStep: View {
     // MARK: Days
 
     private var trainingDays: some View {
-        VStack(alignment: .leading, spacing: BL.Space.m) {
-            OBSectionLabel(text: "Days you can train")
+        OBSection(heading: "Days you can train") {
             OBDayChips(selected: setup.data.trainingDays, onTap: toggleTraining)
-            Text(showMinimumNote
-                 ? "Keep at least 1 day selected so there is something to plan around."
-                 : "Pick every day you could train. TriSpike will not use all of them, and it keeps some days free.")
-                .font(.footnote)
-                .foregroundStyle(BL.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, BL.Space.xs)
+            OBNote(showMinimumNote
+                   ? "Keep at least 1 day selected so there is something to plan around."
+                   : "Pick every day you could train. TriSpike will not use all of them, and it keeps some days free.")
         }
     }
 
     private var poolDays: some View {
-        VStack(alignment: .leading, spacing: BL.Space.m) {
-            OBSectionLabel(text: "Days you can get to a pool")
+        OBSection(heading: "Days you can get to a pool") {
             OBDayChips(selected: setup.data.poolDays, enabled: setup.data.trainingDays, onTap: togglePool)
-            Text(setup.data.poolDays.isEmpty
-                 ? "No pool days picked. You will still get 1 swim a week, so pick a day if you can."
-                 : "Swims are placed on these days. Only days you can train are available here.")
-                .font(.footnote)
-                .foregroundStyle(BL.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, BL.Space.xs)
+            OBNote(setup.data.poolDays.isEmpty
+                   ? "No pool days picked. You will still get 1 swim a week, so pick a day if you can."
+                   : "Swims are placed on these days. Only days you can train are available here.")
         }
     }
 

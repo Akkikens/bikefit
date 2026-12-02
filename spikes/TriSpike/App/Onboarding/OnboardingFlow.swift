@@ -1,17 +1,17 @@
 import SwiftUI
 import UIKit
 
-/// First launch onboarding: nine short screens, each with a plain reason for asking.
+/// First launch setup: a welcome, then five counted steps, each with a plain reason for asking.
 /// Reads and writes `UserSetup.shared` live, so quitting mid flow loses nothing.
 ///
-/// Steps: 0 Welcome, 1 How it works, 2 Safety note, 3 Your race, 4 About you,
-/// 5 Where you start, 6 Connect your devices, 7 Your fitness numbers, 8 Your plan.
+/// Steps: 0 Welcome, 1 Your race, 2 Your week, 3 Where you start, 4 Your devices, 5 Your plan.
+/// The safety note is the last block of Your plan, and the button under it is the explicit tap that confirms it.
 ///
 /// The same steps, from Your race on, also change the answers later without wiping anything (`editing`):
 /// completed sessions stay, Back stops at the first question and Cancel puts the old answers back.
 struct OnboardingFlow: View {
     var initialStep: Int = 0
-    /// True when the athlete is changing answers after setup. Nothing is cleared and the welcome steps are left out.
+    /// True when the athlete is changing answers after setup. Nothing is cleared and the welcome is left out.
     var editing = false
     var onFinish: () -> Void
     /// Editing only: leave without keeping the changes.
@@ -20,20 +20,27 @@ struct OnboardingFlow: View {
     @ObservedObject private var setup = UserSetup.shared
     @State private var step: Int
     @State private var goingForward = true
+    /// How far the page has followed a drag from the left edge. Springs back by itself when the finger lifts.
+    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.4, dampingFraction: 1))) private var edgePull: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var type
 
-    static let stepCount = 9
-    private static let safetyStep = 2
+    static let stepCount = 6
+    static let stepNames = ["Welcome", "Your race", "Your week", "Where you start", "Your devices", "Your plan"]
+    private static let raceStep = 1
+    private static let startStep = 3
     private static let lastStep = stepCount - 1
-    private static let raceStep = 3
-    private static let numbersStep = 7
+    /// Steps that are counted: everything after the welcome.
+    private static let countedSteps = stepCount - raceStep
+
     /// The first step this run of the flow shows.
     private var firstStep: Int { editing ? Self.raceStep : 0 }
     /// A race date closer than a week cannot carry a plan, so the flow waits for a later date or the no race choice.
     private var raceDateTooClose: Bool {
-        step == Self.raceStep && !setup.data.noRaceYet && OBPlan.weeksUntil(setup.data.raceDate) < 1
+        step == Self.raceStep && OnboardingRaceStep.dateTooClose(setup.data)
     }
-    private static let stepNames = ["Welcome", "How it works", "Safety note", "Your race", "Experience and time", "Where you start", "Your devices", "Effort numbers", "Your plan"]
+    private var motion: Motion { Motion(reduce: reduceMotion) }
 
     init(initialStep: Int = 0, editing: Bool = false, onFinish: @escaping () -> Void, onCancel: @escaping () -> Void = {}) {
         self.initialStep = initialStep
@@ -50,16 +57,18 @@ struct OnboardingFlow: View {
                 stepContent
                     .padding(.horizontal, BL.Space.gutter)
                     .padding(.bottom, BL.Space.xl)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: BL.Space.readingWidth, alignment: .leading)
+                    .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .shotScroll()
             .id(step)
-            .transition(.asymmetric(
-                insertion: .move(edge: goingForward ? .trailing : .leading).combined(with: .opacity),
-                removal: .move(edge: goingForward ? .leading : .trailing).combined(with: .opacity)))
+            .transition(motion.pageTransition(forward: goingForward))
+            .offset(x: reduceMotion ? 0 : edgePull)
         }
         .background(BL.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+        .simultaneousGesture(edgeBack)
         .onChange(of: step) { _, _ in
             UIAccessibility.post(notification: .screenChanged, argument: nil)
         }
@@ -70,80 +79,93 @@ struct OnboardingFlow: View {
     @ViewBuilder private var stepContent: some View {
         switch step {
         case 0: OnboardingWelcomeStep()
-        case 1: OnboardingHowItWorksStep()
-        case 2: OnboardingSafetyStep(setup: setup)
-        case 3: OnboardingRaceStep(setup: setup)
-        case 4: OnboardingAboutYouStep(setup: setup)
-        case 5: OnboardingStartStep(setup: setup)
-        case 6: OnboardingDevicesStep(setup: setup)
-        case 7: OnboardingNumbersStep(setup: setup)
-        default: OnboardingPlanStep(setup: setup)
+        case 1: OnboardingRaceStep(setup: setup)
+        case 2: OnboardingAboutYouStep(setup: setup)
+        case 3: OnboardingStartStep(setup: setup)
+        case 4: OnboardingDevicesStep(setup: setup)
+        default: OnboardingPlanStep(setup: setup, editing: editing)
         }
     }
 
-    // MARK: Top bar: progress and Skip
+    // MARK: Top bar: back, one progress band, Cancel when editing
 
-    /// "Step 2 of 6, Experience and time": counted from the first step this run shows.
+    /// "Step 2 of 5, Your week". The welcome is not counted.
     private var progressLabel: String {
-        "Step \(step - firstStep + 1) of \(Self.stepCount - firstStep), \(Self.stepNames[min(step, Self.stepCount - 1)])"
+        guard step >= Self.raceStep else { return Self.stepNames[0] }
+        return "Step \(step - Self.raceStep + 1) of \(Self.countedSteps), \(Self.stepNames[min(step, Self.lastStep)])"
+    }
+
+    private var progress: CGFloat {
+        CGFloat(max(0, step - Self.raceStep + 1)) / CGFloat(Self.countedSteps)
     }
 
     private var topBar: some View {
-        VStack(spacing: BL.Space.xs) {
-            HStack(spacing: 4) {
-                ForEach(firstStep..<Self.stepCount, id: \.self) { i in
-                    Capsule()
-                        .fill(i <= step ? BL.accent : BL.textSecondary.opacity(0.3))
-                        .frame(height: 4)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(progressLabel)
-
-            HStack {
-                Text(progressLabel)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(BL.textSecondary)
-                    .accessibilityHidden(true)
-                Spacer()
-                if editing {
-                    Button("Cancel") { onCancel() }
-                        .font(.body)
-                        .contentShape(Rectangle())
-                        .foregroundStyle(BL.accent)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .accessibilityHint("Puts your earlier answers back")
-                } else if step == Self.numbersStep && !setup.data.useEstimates {
-                    // The one step where Skip differs from Next: it goes back to estimates instead of typed numbers.
-                    Button("Skip") {
-                        setup.data.useEstimates = true
-                        go(to: step + 1)
-                    }
-                    .font(.body)
+        let canGoBack = step > firstStep
+        return HStack(spacing: BL.Space.s) {
+            Button { go(to: step - 1) } label: {
+                Image(systemName: "chevron.left")
+                    .font(BLFont.bodyEmphasis)
+                    .foregroundStyle(BL.textPrimary)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
-                    .foregroundStyle(BL.accent)
+            }
+            .buttonStyle(PressScaleStyle(scale: 0.94))
+            .accessibilityLabel("Back")
+            .opacity(canGoBack ? 1 : 0)
+            .disabled(!canGoBack)
+            .accessibilityHidden(!canGoBack)
+
+            progressBand
+                .opacity(step >= Self.raceStep ? 1 : 0)
+                .accessibilityHidden(step < Self.raceStep)
+
+            if editing {
+                Button("Cancel") { onCancel() }
+                    .font(BLFont.body)
+                    .foregroundStyle(BL.textPrimary)
                     .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityHint("Uses estimates and moves on")
-                } else {
-                    Color.clear.frame(width: 44, height: 44)
-                        .accessibilityHidden(true)
-                }
+                    .contentShape(Rectangle())
+                    .accessibilityHint("Puts your earlier answers back")
+            } else {
+                Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, BL.Space.gutter)
-        .padding(.top, BL.Space.s)
+        .padding(.leading, BL.Space.s)
+        .padding(.trailing, editing ? BL.Space.gutter : BL.Space.s)
+        .animation(motion.quick, value: canGoBack)
     }
 
-    // MARK: Bottom bar: Back and the primary action
+    /// One thin band that fills as the steps go by. It moves on its own, apart from the page.
+    private var progressBand: some View {
+        Capsule()
+            .fill(BL.controlFill)
+            .frame(height: 4)
+            .overlay(alignment: .leading) {
+                GeometryReader { geo in
+                    Capsule()
+                        .fill(BL.accent)
+                        .frame(width: max(4, geo.size.width * progress))
+                        .animation(motion.quick, value: step)
+                }
+            }
+            .overlay {
+                if contrast == .increased { Capsule().strokeBorder(BL.separatorHighContrast, lineWidth: 1) }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(progressLabel)
+    }
+
+    // MARK: Bottom bar: the one primary action
 
     private var bottomBar: some View {
-        HStack(spacing: BL.Space.m) {
-            if step > firstStep {
-                Button { go(to: step - 1) } label: {
-                    Text("Back").lineLimit(1).minimumScaleFactor(0.7)
-                }
-                .buttonStyle(SecondaryButtonStyle())
-                .frame(maxWidth: 120)
+        PinnedActionBar {
+            // At the largest text sizes the full result at the end of the page says it; the bar keeps to the button.
+            if step == Self.startStep, !type.isAccessibilitySize {
+                OnboardingStartStep.ResultLine(point: setup.data.startingPoint)
+            }
+            if raceDateTooClose {
+                OnboardingRaceStep.TooCloseWarning()
             }
             Button(action: primaryAction) {
                 Text(primaryTitle).lineLimit(2).multilineTextAlignment(.center)
@@ -154,50 +176,69 @@ struct OnboardingFlow: View {
             .opacity(raceDateTooClose ? 0.4 : 1)
             .accessibilityHint(raceDateTooClose ? "Pick a later race date first, or train without a date" : "")
         }
-        .padding(.horizontal, BL.Space.gutter)
-        .padding(.top, BL.Space.m)
-        .padding(.bottom, BL.Space.s)
-        .background(BL.background.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Divider().overlay(BL.separator) }
+        .animation(motion.layout, value: raceDateTooClose)
     }
 
     private var primaryTitle: String {
         switch step {
         case 0: return "Get started"
-        case Self.safetyStep: return setup.data.acknowledged ? "Next" : "I understand"
-        case Self.lastStep:
-            if editing { return "Save changes" }
-            return setup.data.acknowledged ? "Start training" : "Read the safety note"
+        case Self.lastStep: return editing ? "Save changes" : "I understand, start training"
         default: return "Next"
         }
     }
 
     private func primaryAction() {
         switch step {
-        case Self.safetyStep:
-            setup.data.acknowledged = true
-            go(to: step + 1)
         case Self.lastStep:
-            if editing {
-                onFinish()
-            } else if setup.data.acknowledged {
+            if !editing {
+                // The safety note sits right above this button; the tap is the confirmation.
+                setup.data.acknowledged = true
                 setup.data.hasOnboarded = true
-                onFinish()
-            } else {
-                go(to: Self.safetyStep)
             }
+            onFinish()
         default:
             go(to: step + 1)
         }
     }
 
+    // MARK: Moving between steps
+
     private func go(to target: Int) {
         let clamped = min(max(target, firstStep), Self.lastStep)
         guard clamped != step else { return }
-        goingForward = clamped > step
-        withAnimation(Motion(reduce: reduceMotion).animation(.easeInOut(duration: 0.25))) {
-            step = clamped
+        let forward = clamped > step
+        let page = motion.page
+        if forward == goingForward {
+            withAnimation(page) { step = clamped }
+        } else {
+            // The leaving page takes its exit from the last time it was drawn, so the direction has to land first.
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { goingForward = forward }
+            Task { @MainActor in
+                withAnimation(page) { step = clamped }
+            }
         }
+    }
+
+    /// A drag that starts at the left edge goes back one step, like the system back swipe. The page follows the
+    /// finger a little, and lets go past 80 pt.
+    private var edgeBack: some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .updating($edgePull) { value, pull, _ in
+                guard isEdgeBack(value) else { return }
+                pull = min(32, max(0, value.translation.width * 0.3))
+            }
+            .onEnded { value in
+                guard isEdgeBack(value), value.translation.width > 80 else { return }
+                go(to: step - 1)
+            }
+    }
+
+    private func isEdgeBack(_ value: DragGesture.Value) -> Bool {
+        step > firstStep
+            && value.startLocation.x < 24
+            && value.translation.width > abs(value.translation.height)
     }
 }
 
@@ -208,7 +249,7 @@ struct EditSetupCover: View {
     @State private var before = UserSetup.shared.data
 
     var body: some View {
-        OnboardingFlow(initialStep: 3, editing: true, onFinish: {
+        OnboardingFlow(initialStep: 1, editing: true, onFinish: {
             if UserSetup.shared.data != before {
                 // The plan changed, so workouts sent from the old one come off the watch.
                 Task { await WatchSender.shared.removeEverythingFromWatch() }
@@ -219,5 +260,83 @@ struct EditSetupCover: View {
             dismiss()
         })
         .interactiveDismissDisabled()
+    }
+}
+
+// MARK: One answer at a time
+
+/// The parts of setup that can be changed on their own.
+enum SetupSection: Hashable {
+    case race, week, start, devices, numbers
+
+    var title: String {
+        switch self {
+        case .race: OnboardingFlow.stepNames[1]
+        case .week: OnboardingFlow.stepNames[2]
+        case .start: OnboardingFlow.stepNames[3]
+        case .devices: OnboardingFlow.stepNames[4]
+        case .numbers: "Effort numbers"
+        }
+    }
+}
+
+/// One setup step alone in a sheet, for changing a single answer later. Same rules as `EditSetupCover`:
+/// nothing is cleared, Cancel puts the earlier answers back, and a changed plan comes off the watch.
+struct EditSetupSheet: View {
+    private let section: SetupSection
+    @ObservedObject private var setup = UserSetup.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var before = UserSetup.shared.data
+
+    init(section: SetupSection) { self.section = section }
+
+    private var blocked: Bool { section == .race && OnboardingRaceStep.dateTooClose(setup.data) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                content
+                    .environment(\.obInSheet, true)
+                    .padding(.horizontal, BL.Space.gutter)
+                    .padding(.bottom, BL.Space.xl)
+                    .frame(maxWidth: BL.Space.readingWidth, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(BL.background.ignoresSafeArea())
+            .navigationTitle(section.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        setup.data = before
+                        dismiss()
+                    }
+                    .accessibilityHint("Puts your earlier answers back")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        if setup.data != before {
+                            // The plan changed, so workouts sent from the old one come off the watch.
+                            Task { await WatchSender.shared.removeEverythingFromWatch() }
+                        }
+                        dismiss()
+                    }
+                    .disabled(blocked)
+                }
+            }
+        }
+        .tint(BL.textPrimary)
+        .interactiveDismissDisabled()
+    }
+
+    @ViewBuilder private var content: some View {
+        switch section {
+        case .race: OnboardingRaceStep(setup: setup)
+        case .week: OnboardingAboutYouStep(setup: setup)
+        case .start: OnboardingStartStep(setup: setup)
+        case .devices: OnboardingDevicesStep(setup: setup)
+        case .numbers: OnboardingNumbersStep(setup: setup).padding(.top, BL.Space.s)
+        }
     }
 }
