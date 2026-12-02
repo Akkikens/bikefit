@@ -40,6 +40,8 @@ shot detail-lower 3 -screenDetail -shotScroll 520
 shot week-lower 3 -screen week -shotScroll 520
 shot race-lower 3 -screen race -shotScroll 520
 shot learn-lower 3 -screen methods -shotScroll 520
-shot player-ready 3 -screenPlayer -mutePlayer
+shot player-ready 3 -screenPlayer -mutePlayer -playerReady
 shot player 9 -screenPlayer -mutePlayer
+shot player-paused 4 -screenPlayer -mutePlayer -playerPaused
+shot player-finish 4 -screenPlayer -mutePlayer -playerFinish
 xcrun simctl terminate "$UDID" $BID >/dev/null 2>&1

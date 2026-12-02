@@ -423,7 +423,14 @@ final class PhonePlayer: ObservableObject {
         let i = min(stepIndex, steps.count - 1)
         // The interval is built by the timeline, which never hands out a start after the end.
         let interval = timeline.stepInterval
-        return .init(stepName: steps[i].name, stepIndex: i, stepCount: steps.count, stepStart: interval.lowerBound, stepEnd: interval.upperBound)
+        let step = steps[i]
+        // A cue reads "Threshold, rep 2 of 2": what follows the name is the rep line.
+        let rep = step.cue.flatMap { $0.hasPrefix(step.name + ", ") ? String($0.dropFirst(step.name.count + 2)) : nil }
+        let total = totalSeconds
+        return .init(stepName: step.name, stepIndex: i, stepCount: steps.count, stepStart: interval.lowerBound, stepEnd: interval.upperBound,
+                     target: step.target, nextName: steps.indices.contains(i + 1) ? steps[i + 1].name : nil, repLabel: rep,
+                     sportRaw: step.sport.rawValue, isPaused: isPaused, pausedAt: isPaused ? timeline.pausedAt : nil,
+                     progress: total > 0 ? min(1, max(0, timeline.elapsed(at: clock()) / total)) : 0)
     }
 
     private func startLiveActivity() {

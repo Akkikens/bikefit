@@ -103,82 +103,99 @@ enum ShareCards {
     }
 }
 
-/// The card itself, drawn at a fixed 360 by 450 points. It carries its own colors so the picture looks the same on any
-/// phone setting, and `style` picks the light or the dark look.
+/// The card itself, drawn at a fixed 360 by 450 points. It is the plate: an ink ground with its own colours (Voltage
+/// dark), so the picture looks the same in any theme. `style` picks the ground the way the plate does: ink beside a
+/// light screen, the raised dark beside a dark one, so the preview never melts into the canvas.
 struct ShareCardView: View {
     var data: ShareCardData
     var style: ShareCardData.Style
 
     static let size = CGSize(width: 360, height: 450)
 
-    /// The card takes its colors from the active theme, in the light or dark palette the style names.
-    private var palette: ThemePalette { style == .dark ? Theme.active.dark : Theme.active.light }
-    private var background: Color { Color(hex: palette.background) }
-    private var ink: Color { Color(hex: palette.textPrimary) }
-    private var quiet: Color { Color(hex: palette.textSecondary) }
-    private var line: Color { Color(hex: palette.separatorHighContrast).opacity(0.45) }
+    // Fixed values copied from the Voltage dark palette. A picture that leaves the phone does not follow the theme.
+    private var ground: Color { Color(hex: style == .dark ? 0x20232B : 0x0B0C10) }
+    private let ink = Color(hex: 0xF4F6FA)
+    private let quiet = Color(hex: 0xA0A8B8)
+    private var line: Color { Color(hex: style == .dark ? 0x3A3F4C : 0x2E323D) }
+    private let signal = Color(hex: 0xC8FF00)
+
+    /// The card's sport colour, from its symbol. The race card has none and stays in ink.
+    private var sportInk: Color {
+        switch data.symbol {
+        case Sport.swim.symbol(), Sport.swim.symbol(openWater: true): Color(hex: 0x5CC8FF)
+        case Sport.bike.symbol(), Sport.bike.symbol(indoor: true): Color(hex: 0xFF9A3D)
+        case Sport.run.symbol(): Color(hex: 0xFF6BA3)
+        default: ink
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(ShareCardData.wordmark.uppercased())
-                    .font(.system(size: 15, weight: .heavy))
-                    .tracking(3)
+            HStack(alignment: .center, spacing: 8) {
+                // The one lime mark: the live dot beside the name.
+                Circle().fill(signal).frame(width: 8, height: 8)
+                Text(ShareCardData.wordmark)
+                    .font(.system(size: 17, weight: .bold).width(.expanded))
                     .foregroundStyle(ink)
                 Spacer()
-                Image(systemName: data.symbol)
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(ink)
+                Text(data.dateText)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(quiet)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            Rectangle().fill(line).frame(height: 1).padding(.top, 14)
 
-            Text(data.kicker.uppercased())
-                .font(.system(size: 12, weight: .semibold))
-                .tracking(1.5)
-                .foregroundStyle(quiet)
-                .padding(.top, 22)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: data.symbol)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(sportInk)
+                Text(data.kicker)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(sportInk)
+            }
+            .padding(.top, 34)
             Text(data.headline)
-                .font(.system(size: 22, weight: .bold))
+                .font(.system(size: 26, weight: .bold))
                 .foregroundStyle(ink)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
                 .padding(.top, 6)
 
-            HStack(alignment: .lastTextBaseline, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(data.bigValue)
-                    .font(BLFont.hero(84))
+                    .font(.system(size: 84, weight: .heavy).width(.expanded).monospacedDigit())
+                    .tracking(-1)
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
                     .foregroundStyle(ink)
                 Text(data.bigUnit)
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(quiet)
             }
-            .padding(.top, 14)
+            .padding(.top, 10)
 
             VStack(spacing: 0) {
                 ForEach(data.rows) { row in
+                    Rectangle().fill(line).frame(height: 1)
                     HStack(alignment: .firstTextBaseline) {
                         Text(row.label).font(.system(size: 14)).foregroundStyle(quiet)
                         Spacer(minLength: 12)
-                        Text(row.value).font(.system(size: 15, weight: .semibold)).foregroundStyle(ink)
+                        Text(row.value).font(.system(size: 15, weight: .semibold).monospacedDigit()).foregroundStyle(ink)
                             .multilineTextAlignment(.trailing)
                     }
-                    .padding(.vertical, 8)
-                    Rectangle().fill(line).frame(height: 1)
+                    .padding(.vertical, 9)
                 }
             }
-            .padding(.top, 14)
+            .padding(.top, 12)
 
             Spacer(minLength: 8)
             if let footer = data.footer {
                 Text(footer).font(.system(size: 13)).foregroundStyle(quiet).lineLimit(2)
             }
-            Text(data.dateText).font(.system(size: 13, weight: .medium)).foregroundStyle(quiet).padding(.top, 2)
         }
         .padding(26)
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
-        .background(background)
+        .background(ground)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(data.accessibilityLabel)
     }
@@ -213,8 +230,7 @@ struct ShareCardButton: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(maxHeight: 280)
-                    .clipShape(RoundedRectangle(cornerRadius: BL.Radius.card, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: BL.Radius.card, style: .continuous).strokeBorder(BL.separator, lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: BL.Radius.group, style: .continuous))
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(data.accessibilityLabel)
                 ShareLink(item: Image(uiImage: image), preview: SharePreview(data.shareTitle, image: Image(uiImage: image))) {
@@ -222,7 +238,7 @@ struct ShareCardButton: View {
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 Text("A picture made on your phone. It shows only what is on this card.")
-                    .font(.footnote).foregroundStyle(BL.textSecondary)
+                    .font(BLFont.caption).foregroundStyle(BL.textSecondary)
             }
         }
         .task(id: "\(data.accessibilityLabel)|\(style.rawValue)|\(Theme.active.rawValue)") {

@@ -8,14 +8,20 @@ struct PlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .largeTitle) private var hero: CGFloat = 112
-    @ScaledMetric(relativeTo: .body) private var profileHeight: CGFloat = 150
-    @ScaledMetric(relativeTo: .title3) private var nextWidth: CGFloat = 56
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @ScaledMetric(relativeTo: .largeTitle) private var countSize: CGFloat = 96
+    @ScaledMetric(relativeTo: .largeTitle) private var doneSize: CGFloat = 56
+    @ScaledMetric(relativeTo: .title) private var targetSize: CGFloat = 34
+    @ScaledMetric(relativeTo: .body) private var stripHeight: CGFloat = 48
+    @ScaledMetric(relativeTo: .body) private var readyChartHeight: CGFloat = 64
+    @ScaledMetric(relativeTo: .body) private var finishChartHeight: CGFloat = 72
+    /// Room kept for the step name, target, rep line and coaching, so a step change never moves the rows under it.
+    @ScaledMetric(relativeTo: .body) private var stepBlockHeight: CGFloat = 118
+    @ScaledMetric(relativeTo: .headline) private var statusLine: CGFloat = 24
     @State private var confirmEnd = false
     @State private var started = false
     /// Ready, then the session, then the finish panel.
-    private enum Phase { case ready, running, finished }
+    private enum Phase: Equatable { case ready, running, finished }
     @State private var phase: Phase = .ready
     @State private var countdown = ReadyCountdown(began: Date())
     @State private var count = ReadyCountdown.length
@@ -24,8 +30,17 @@ struct PlayerView: View {
     /// True once the athlete closed the ready screen. The cover takes a moment to slide away and the count keeps
     /// running under it, so without this a session could start with no screen to stop it from.
     @State private var leaving = false
+    /// The step name and target rise into place once, as the session starts.
+    @State private var settled = false
+    /// The step a skip button asked for, so that change gives the selection tick, not the step change thump.
+    @State private var skipTarget: Int?
+    /// The step whose sport band is showing under the top bar, for a moment after a step change.
+    @State private var bandStep: Int?
+    @State private var destructiveEnds = 0
+    /// The finish panel's chart has been inked in and its lines have arrived.
+    @State private var inked = false
 
-    private var heroSize: CGFloat { min(160, max(72, hero)) }
+    private var motion: Motion { Motion(reduce: reduceMotion) }
     private var compact: Bool { typeSize.isAccessibilitySize }
     private var index: Int { min(player.stepIndex, max(0, session.steps.count - 1)) }
     private var current: PlanStep? { session.steps.indices.contains(index) ? session.steps[index] : nil }
@@ -34,33 +49,56 @@ struct PlayerView: View {
     private var dim: Double { player.isPaused ? 0.55 : 1 }
     private var dimSecondary: Double { player.isPaused ? 0.8 : 1 }
     private var sessionRemaining: TimeInterval { max(0, player.totalSeconds - player.elapsed) }
+    private var plannedSeconds: TimeInterval { session.steps.reduce(0) { $0 + $1.seconds } }
+    /// A session with a step of an hour or more shows h:mm:ss, so its clock is sized for that from the start.
+    private var hasHours: Bool { (session.steps.map(\.seconds).max() ?? 0) >= 3600 }
 
     var body: some View {
-        Group {
+        ZStack {
             switch phase {
-            case .ready: ready
-            case .running: running
-            case .finished: finishPanel
+            case .ready: ready.transition(.opacity)
+            case .running: running.transition(.opacity)
+            case .finished: finishPanel.transition(.opacity)
             }
         }
         .background(BL.playerBackground.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+        .sensoryFeedback(.impact(weight: .heavy), trigger: started) { _, now in now }
+        .sensoryFeedback(.success, trigger: phase) { _, now in
+            now == .finished && finished.map { PlayerSummary($0).outcome != .notRecorded } == true
+        }
         .onChange(of: player.isRunning) { _, isRunning in
             guard !isRunning, started else { return }
             // An unattended smoke run closes itself, as it always has.
             if smoke { dismiss(); return }
             finished = player.lastResult
-            phase = .finished
+            withAnimation(motion.themeFade) { phase = .finished }
         }
         .task {
+            // Screenshot runs only: hold the ready screen, or show the finish panel, without starting anything.
+            if smoke, LaunchArgs.hasFlag("-playerFinish") {
+                finished = PhonePlayer.Result(name: session.name, seconds: plannedSeconds, completed: true,
+                                              plannedSeconds: plannedSeconds, stepCount: session.steps.count,
+                                              stepsReached: session.steps.count)
+                phase = .finished
+                return
+            }
+            if smoke, LaunchArgs.hasFlag("-playerReady") { return }
             // A smoke run starts at once. So does a session that is somehow already going.
-            if smoke || player.isRunning { await begin(); return }
-            countdown = ReadyCountdown(began: Date())
-            count = countdown.remaining(at: Date())
+            if smoke || player.isRunning {
+                await begin()
+                if smoke, LaunchArgs.hasFlag("-playerPaused") { player.pause() }
+                return
+            }
             // With VoiceOver on nothing starts by itself: the athlete presses Start when ready.
             guard !voiceOver else { return }
+            // The count starts once the cover has settled, so the first number is not spent on the slide up.
+            try? await Task.sleep(for: .milliseconds(450))
+            if Task.isCancelled { return }
+            countdown = ReadyCountdown(began: Date())
+            count = countdown.remaining(at: Date())
             while ReadyGate.keepsCounting(started: started, leaving: leaving), !countdown.isDue(at: Date()) {
                 try? await Task.sleep(for: .milliseconds(100))
                 if Task.isCancelled { return }
@@ -80,7 +118,7 @@ struct PlayerView: View {
     private func begin() async {
         guard ReadyGate.mayStart(started: started, leaving: leaving) else { return }
         started = true
-        phase = .running
+        withAnimation(motion.themeFade) { phase = .running }
         await player.start(name: session.name,
                            sport: session.sport,
                            steps: session.steps.enumerated().map { i, s in
@@ -92,182 +130,229 @@ struct PlayerView: View {
 
     // MARK: Ready
 
-    /// Before the clock runs: what is about to start, a short count, and a way out that starts nothing.
+    /// Before the clock runs: what is about to start, a short count, and one way out that starts nothing.
     private var ready: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button { leave() } label: {
-                    Image(systemName: "xmark").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Close without starting")
-                Spacer()
+            FitsOrScrolls { readyContent }
+            VStack(spacing: BL.Space.s) {
+                Button(voiceOver ? "Start" : "Start now") { Task { await begin() } }
+                    .buttonStyle(PrimaryButtonStyle())
+                Button("Not now") { leave() }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityHint("Closes the player without starting the session")
             }
-            .foregroundStyle(BL.Player.textPrimary)
-            Spacer(minLength: 12)
-            VStack(spacing: 12) {
-                HStack(spacing: 6) {
-                    Image(systemName: session.sport.symbol())
-                    Text(session.chipWord)
-                }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(BL.Player.textSecondary)
-                .accessibilityElement(children: .combine)
+            .padding(.horizontal, BL.Space.gutter)
+            .padding(.bottom, BL.Space.m)
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: count)
+    }
+
+    private var readyContent: some View {
+        VStack(spacing: BL.Space.xl) {
+            VStack(spacing: BL.Space.s) {
                 Text(session.name)
-                    .font(BLFont.sessionName)
+                    .font(BLFont.title)
                     .foregroundStyle(BL.Player.textPrimary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text("\(session.steps.count) \(session.steps.count == 1 ? "step" : "steps"), \(duration(player.isRunning ? player.totalSeconds : session.steps.reduce(0) { $0 + $1.seconds }))")
-                    .font(.subheadline)
-                    .foregroundStyle(BL.Player.textSecondary)
-                if voiceOver {
-                    Text("Ready when you are")
-                        .font(BLFont.largeValue)
-                        .foregroundStyle(BL.Player.textPrimary)
-                        .padding(.top, 20)
-                } else {
-                    Text("\(max(1, count))")
-                        .font(BLFont.hero(heroSize))
-                        .foregroundStyle(BL.Player.textPrimary)
-                        .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
-                        .animation(Motion(reduce: reduceMotion).animation(.easeOut(duration: 0.2)), value: count)
-                        .accessibilityLabel("Starting in \(max(1, count)) seconds")
-                    Text("starting in")
-                        .blLabel()
+                Label {
+                    Text("\(session.chipWord), \(session.steps.count) \(session.steps.count == 1 ? "step" : "steps"), \(duration(player.isRunning ? player.totalSeconds : plannedSeconds))")
+                } icon: {
+                    Image(systemName: session.sport.symbol()).fontWeight(.semibold)
+                }
+                .font(BLFont.secondary)
+                .foregroundStyle(BL.Player.textSecondary)
+                .multilineTextAlignment(.center)
+            }
+            .padding(.top, BL.Space.l)
+
+            if voiceOver {
+                Text("Ready when you are")
+                    .font(BLFont.heading)
+                    .foregroundStyle(BL.Player.textPrimary)
+                    .padding(.vertical, BL.Space.xl)
+            } else {
+                VStack(spacing: 0) {
+                    Text("Starting in")
+                        .font(BLFont.label)
                         .foregroundStyle(BL.Player.textSecondary)
                         .accessibilityHidden(true)
-                }
-                if let first = session.steps.first {
-                    Text("First: \(first.name), \(duration(first.seconds))")
-                        .font(.title3)
-                        .foregroundStyle(BL.Player.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 8)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            Spacer(minLength: 12)
-            VStack(spacing: 12) {
-                Button { Task { await begin() } } label: {
-                    Text(voiceOver ? "Start" : "Start now")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(BL.Player.onAccent)
-                        .frame(maxWidth: .infinity, minHeight: 56)
-                        .background(BL.Player.accent, in: RoundedRectangle(cornerRadius: BL.Radius.primaryButton, style: .continuous))
-                }
-                .buttonStyle(PressScaleStyle())
-                Button { leave() } label: {
-                    Text("Not now")
-                        .font(.body.weight(.semibold))
+                    Text("\(max(1, count))")
+                        .font(BLFont.display(min(countSize, 140)))
+                        .tracking(BLFont.displayTracking)
                         .foregroundStyle(BL.Player.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .contentTransition(reduceMotion ? .opacity : .numericText(countsDown: true))
+                        .animation(motion.quick, value: count)
+                        .accessibilityLabel("Starting in \(max(1, count)) seconds")
                 }
-                .buttonStyle(PressScaleStyle())
-                .accessibilityHint("Closes the player without starting the session")
             }
-            .padding(.bottom, 12)
+
+            if let first = session.steps.first {
+                VStack(spacing: BL.Space.m) {
+                    ProfileView(steps: session.steps, mode: .structure, height: compact ? 48 : readyChartHeight,
+                                ruler: false, onBlack: true)
+                    VStack(spacing: BL.Space.xs) {
+                        Text("First: \(first.name), \(duration(first.seconds))")
+                            .font(BLFont.heading)
+                            .foregroundStyle(BL.Player.textPrimary)
+                        if let target = first.target {
+                            Text(target)
+                                .font(BLFont.secondary)
+                                .foregroundStyle(BL.Player.textSecondary)
+                        }
+                    }
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
+                }
+            }
         }
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, BL.Space.gutter)
-        .padding(.bottom, 8)
-        .sensoryFeedback(.impact(weight: .light), trigger: count)
+        .padding(.bottom, BL.Space.l)
     }
 
     // MARK: Finish
 
-    /// After the session: what was done, in full screen, and one button home.
+    /// After the session: its chart inked in as far as it was done, what was done in words, and one button home.
     private var finishPanel: some View {
         // The player's own copy is live, so the Health line moves from saving to saved while the panel is open.
         let live = player.lastResult.flatMap { $0.startedAt == finished?.startedAt ? $0 : nil }
-        let summary = PlayerSummary(live ?? finished ?? PhonePlayer.Result(name: session.name, seconds: 0, completed: false, recorded: false))
-        return VStack(spacing: 0) {
-            Spacer(minLength: 12)
-            VStack(spacing: 14) {
-                Image(systemName: summary.symbol)
-                    .font(.system(size: 56, weight: .semibold))
-                    .foregroundStyle(summary.outcome == .notRecorded ? BL.Player.textSecondary : BL.Player.accent)
-                    .accessibilityHidden(true)
-                Text(summary.title)
-                    .font(BLFont.sessionName)
-                    .foregroundStyle(BL.Player.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Text(session.name)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(BL.Player.textSecondary)
-                    .multilineTextAlignment(.center)
-                HStack(alignment: .lastTextBaseline, spacing: 6) {
-                    Text(summary.doneValue).font(BLFont.hero(min(heroSize, 96))).foregroundStyle(BL.Player.textPrimary)
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                    Text(summary.doneUnit).font(.title2.weight(.semibold)).foregroundStyle(BL.Player.textSecondary)
-                }
-                Text("done of \(summary.plannedMinutes) min planned")
-                    .blLabel()
-                    .foregroundStyle(BL.Player.textSecondary)
-                Text(summary.detail)
-                    .font(.body)
-                    .foregroundStyle(BL.Player.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 6)
-                VStack(spacing: 4) {
-                    if let line = summary.healthLine { Text(line) }
-                    if let line = summary.planLine { Text(line) }
-                }
-                .font(.subheadline)
-                .foregroundStyle(BL.Player.textSecondary)
-                .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(summary.spoken)
-            Spacer(minLength: 12)
-            Button { dismiss() } label: {
-                Text("Done")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(BL.Player.onAccent)
-                    .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(BL.Player.accent, in: RoundedRectangle(cornerRadius: BL.Radius.primaryButton, style: .continuous))
-            }
-            .buttonStyle(PressScaleStyle())
-            .padding(.bottom, 12)
+        let result = live ?? finished ?? PhonePlayer.Result(name: session.name, seconds: 0, completed: false, recorded: false)
+        let summary = PlayerSummary(result)
+        // The chart is inked only as far as the athlete went: all of it for a finished session, none when nothing counted.
+        let share: CGFloat = switch summary.outcome {
+        case .finished: 1
+        case .endedEarly: plannedSeconds > 0 ? CGFloat(min(1, result.seconds / plannedSeconds)) : 0
+        case .notRecorded: 0
         }
-        .padding(.horizontal, BL.Space.gutter)
-        .padding(.bottom, 8)
-        .onAppear {
-            if summary.outcome != .notRecorded { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        return VStack(spacing: 0) {
+            FitsOrScrolls {
+                VStack(alignment: .leading, spacing: 0) {
+                    ZStack {
+                        ProfileView(steps: session.steps, mode: .state(.planned), height: finishChartHeight, ruler: false, onBlack: true)
+                            .opacity(0.5)
+                        ProfileView(steps: session.steps, mode: .state(.done), height: finishChartHeight, ruler: false, onBlack: true)
+                            .mask(alignment: .leading) {
+                                Rectangle().scaleEffect(x: reduceMotion || inked ? share : 0, anchor: .leading)
+                            }
+                            .animation(motion.draw, value: inked)
+                    }
+                    .opacity(reduceMotion && !inked ? 0 : 1)
+                    .animation(motion.draw, value: inked)
+                    .accessibilityHidden(true)
+                    .padding(.top, BL.Space.l)
+
+                    VStack(alignment: .leading, spacing: BL.Space.xs) {
+                        Text(summary.title)
+                            .font(BLFont.title)
+                            .foregroundStyle(BL.Player.textPrimary)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(session.name)
+                            .font(BLFont.secondary)
+                            .foregroundStyle(BL.Player.textSecondary)
+                    }
+                    .padding(.top, BL.Space.xl)
+                    .modifier(Arrival(beat: 0, shown: inked))
+
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(alignment: .firstTextBaseline, spacing: BL.Space.s) {
+                            Text(summary.doneValue)
+                                .font(BLFont.display(min(doneSize, 96)))
+                                .tracking(BLFont.displayTracking)
+                                .foregroundStyle(BL.Player.textPrimary)
+                                .lineLimit(1).minimumScaleFactor(0.5)
+                            Text(summary.doneUnit).font(BLFont.heading).foregroundStyle(BL.Player.textSecondary)
+                        }
+                        Text("done of \(summary.plannedMinutes) min planned")
+                            .font(BLFont.label)
+                            .foregroundStyle(BL.Player.textSecondary)
+                    }
+                    .padding(.top, BL.Space.xl)
+                    .modifier(Arrival(beat: 1, shown: inked))
+
+                    Text(summary.detail)
+                        .font(BLFont.body)
+                        .foregroundStyle(BL.Player.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, BL.Space.xl)
+                        .modifier(Arrival(beat: 2, shown: inked))
+
+                    VStack(alignment: .leading, spacing: BL.Space.xs) {
+                        if let line = summary.healthLine { Text(line) }
+                        if let line = summary.planLine { Text(line) }
+                    }
+                    .font(BLFont.body)
+                    .foregroundStyle(BL.Player.textSecondary)
+                    .padding(.top, BL.Space.s)
+                    .modifier(Arrival(beat: 3, shown: inked))
+                }
+                .frame(maxWidth: BL.Space.readingWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, BL.Space.gutter)
+                .padding(.bottom, BL.Space.l)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(summary.spoken)
+            }
+            Button("Done") { dismiss() }
+                .buttonStyle(PrimaryButtonStyle())
+                .padding(.horizontal, BL.Space.gutter)
+                .padding(.bottom, BL.Space.m)
+        }
+        .onAppear { inked = true }
+    }
+
+    /// One beat of the finish panel arriving: a short rise and a fade, a little after the beat before it.
+    private struct Arrival: ViewModifier {
+        var beat: Int
+        var shown: Bool
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        func body(content: Content) -> some View {
+            let delay = reduceMotion ? 0 : Motion.stagger[min(beat, Motion.stagger.count - 1)]
+            content
+                .opacity(shown ? 1 : 0)
+                .offset(y: shown || reduceMotion ? 0 : Motion.rise)
+                .animation(Motion(reduce: reduceMotion).moment.delay(delay), value: shown)
         }
     }
 
     // MARK: Session
 
     private var running: some View {
-        TimelineView(.animation(minimumInterval: reduceMotion ? 1 : 1.0 / 20, paused: player.isPaused || !player.isRunning)) { _ in
-            VStack(spacing: 0) {
-                topBar.opacity(dimSecondary)
-                Spacer(minLength: 12)
-                centre
-                Spacer(minLength: 12)
-                // The ruler numerals are text, so the Profile dims with the secondary rows, not the primary ones.
-                ProfileView(steps: session.steps, mode: .player(progress: player.elapsed),
-                            height: compact ? 56 : min(profileHeight, 160), ruler: !compact, onBlack: true)
-                    .opacity(dimSecondary)
-                    .padding(.bottom, compact ? 16 : 8)
-                if !compact {
-                    ProfileLegend(steps: session.steps, onBlack: true)
-                        .opacity(dimSecondary)
-                        .padding(.bottom, 12)
+        GeometryReader { geo in
+            // The clock is sized once from the width and never changes during a session.
+            let clockSize = BLFont.clockSize(width: geo.size.width - BL.Space.gutter * 2, hours: hasHours)
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                VStack(spacing: 0) {
+                    topBar.opacity(dimSecondary)
+                        .padding(.horizontal, BL.Space.gutter)
+                    stepBand
+                    // The three tiers share the height when they fit, and scroll at the largest text sizes.
+                    ViewThatFits(in: .vertical) {
+                        tiers(clockSize: clockSize, spread: true)
+                        ScrollView { tiers(clockSize: clockSize, spread: false) }
+                    }
+                    .animation(motion.quick, value: player.isPaused)
+                    controls
+                        .padding(.horizontal, BL.Space.gutter)
+                        .padding(.bottom, BL.Space.m)
                 }
-                nextRow.opacity(dimSecondary)
-                    .padding(.bottom, 20)
-                plate
             }
-            .padding(.horizontal, BL.Space.gutter)
-            .padding(.bottom, 8)
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: player.stepIndex)
-        .sensoryFeedback(.impact(weight: .light), trigger: player.isPaused)
-        .onChange(of: player.stepIndex) { _, i in
+        .onAppear {
+            guard !settled else { return }
+            withAnimation(motion.page) { settled = true }
+        }
+        .sensoryFeedback(trigger: player.stepIndex) { _, now in
+            now == skipTarget ? .selection : .impact(weight: .medium)
+        }
+        .sensoryFeedback(trigger: player.isPaused) { _, paused in
+            paused ? .impact(flexibility: .rigid) : .impact(flexibility: .soft)
+        }
+        .sensoryFeedback(.warning, trigger: destructiveEnds)
+        .onChange(of: player.stepIndex) { old, i in
+            showBand(for: i, from: old)
             // Voice cues already speak the step; only announce when they are off so VoiceOver users hear it once.
             guard !player.voiceOn else { return }
             if session.steps.indices.contains(i) {
@@ -281,85 +366,183 @@ struct PlayerView: View {
         }
         .confirmationDialog("End this session?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("End and save") { Task { await player.stop(save: !player.smoke) } }
-            Button("End without saving", role: .destructive) { Task { await player.stop(save: false) } }
+            Button("End without saving", role: .destructive) {
+                destructiveEnds += 1
+                Task { await player.stop(save: false) }
+            }
             Button("Keep going", role: .cancel) {}
         } message: {
             Text("A session stopped in its first minute is never saved.")
         }
     }
 
+    private func tiers(clockSize: CGFloat, spread: Bool) -> some View {
+        VStack(spacing: 0) {
+            if spread { Spacer(minLength: 0) }
+            clockTier(size: clockSize)
+            if spread { Spacer(minLength: BL.Space.m) } else { Spacer().frame(height: BL.Space.xl) }
+            stepTier
+            if spread { Spacer(minLength: BL.Space.m) } else { Spacer().frame(height: BL.Space.xl) }
+            lowerTier
+        }
+        .padding(.horizontal, BL.Space.gutter)
+        .padding(.bottom, BL.Space.m)
+    }
+
+    /// A band in the new step's sport colour marks a step change for a moment, then fades. Not under Reduce Motion.
+    private func showBand(for i: Int, from old: Int) {
+        guard !reduceMotion, old != i, session.steps.indices.contains(i) else { return }
+        bandStep = i
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard bandStep == i else { return }
+            withAnimation(motion.quick) { bandStep = nil }
+        }
+    }
+
+    private var stepBand: some View {
+        Rectangle()
+            .fill((bandStep.flatMap { session.steps.indices.contains($0) ? session.steps[$0] : nil } ?? current)?.sport.plateFill ?? .clear)
+            .frame(height: 6)
+            .opacity(bandStep == nil ? 0 : 1)
+            .accessibilityHidden(true)
+    }
+
     private var topBar: some View {
-        HStack {
-            Button { confirmEnd = true } label: {
-                Image(systemName: "xmark").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
+        HStack(spacing: BL.Space.s) {
+            Button("End") { confirmEnd = true }
+                .font(BLFont.bodyEmphasis)
+                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+                .accessibilityLabel("End session")
+            Spacer(minLength: 0)
+            Label {
+                Text(session.name).lineLimit(1)
+            } icon: {
+                Image(systemName: (current?.sport ?? session.sport).symbol()).fontWeight(.semibold)
             }
-            .accessibilityLabel("End session")
-            Spacer()
-            HStack(spacing: 6) {
-                Image(systemName: (current?.sport ?? session.sport).symbol())
-                Text(session.name)
-            }
-            .font(.subheadline.weight(.medium))
+            .font(BLFont.secondary)
             .foregroundStyle(BL.Player.textSecondary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(session.brickSecond.map { "Brick, \(session.sport.word) then \($0.word), \(session.name)" }
                                 ?? "\(session.sport.word), \(session.name)")
-            Spacer()
+            Spacer(minLength: 0)
             Button { player.voiceOn.toggle() } label: {
-                Image(systemName: player.voiceOn ? "speaker.wave.2" : "speaker.slash")
-                    .font(.title3).frame(width: 44, height: 44)
+                Image(systemName: player.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                    .font(BLFont.bodyEmphasis)
+                    .frame(width: 44, height: 44, alignment: .trailing)
+                    .contentShape(Rectangle())
                     .contentTransition(.symbolEffect(.replace))
             }
             .accessibilityLabel(player.voiceOn ? "Voice cues on" : "Voice cues off")
         }
         .foregroundStyle(BL.Player.textPrimary)
+        .buttonStyle(PressScaleStyle())
     }
 
-    private var centre: some View {
-        VStack(spacing: 10) {
+    // Tier 1: the time left in this step, as large as the width allows.
+    private func clockTier(size: CGFloat) -> some View {
+        let lastSeconds = !player.isPaused && player.isRunning && player.stepRemaining <= 5
+        return VStack(spacing: 0) {
             Text(clock(player.stepRemaining))
-                .font(BLFont.hero(heroSize))
-                .kerning(-1)
+                .font(BLFont.clock(size))
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .foregroundStyle(BL.Player.textPrimary)
-                .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
+                .minimumScaleFactor(0.85)
+                .foregroundStyle(lastSeconds ? BL.Player.accent : BL.Player.textPrimary)
+                // The face carries empty room above and below its digits; the tier keeps only the digits' own height.
+                .padding(.top, -size * 0.12)
+                .padding(.bottom, -size * 0.1)
+                .transaction { $0.animation = nil }
                 .accessibilityLabel("Time left in step")
                 .accessibilityValue(spokenRemaining)
                 .accessibilityAddTraits(.updatesFrequently)
-            Text("left in this step")
-                .blLabel()
-                .foregroundStyle(BL.Player.textSecondary)
-                .opacity(dimSecondary)
-                .accessibilityHidden(true)
-            if let c = current {
-                Text(c.name).font(BLFont.sessionName).foregroundStyle(BL.Player.textPrimary).opacity(dim)
-                if let t = c.target {
-                    Text(t).font(BLFont.largeValue).foregroundStyle(c.sport.playerInk).opacity(dimSecondary)
-                        .multilineTextAlignment(.center)
-                }
-                Text(c.coaching).font(.subheadline).foregroundStyle(BL.Player.textSecondary).opacity(dimSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+            // One line that is always there: what the clock counts, or that it has stopped.
+            ZStack {
+                Text("left in this step")
+                    .foregroundStyle(BL.Player.textSecondary)
+                    .opacity(player.isPaused ? 0 : 1)
+                Text("Paused")
+                    .font(BLFont.headline)
+                    .foregroundStyle(BL.Player.accent)
+                    .opacity(player.isPaused ? 1 : 0)
             }
-            Text("\(placeText), \(duration(sessionRemaining)) left")
-                .font(Font.subheadline.weight(.semibold).lowercaseSmallCaps())
-                .monospacedDigit()
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(BL.Player.textSecondary)
-                .opacity(dimSecondary)
-                .accessibilityLabel("\(placeText), \(spokenSessionLeft) left in the session")
-            if player.isPaused {
-                Text("paused").blLabel().foregroundStyle(BL.Player.textPrimary)
-            }
+            .font(BLFont.label)
+            .frame(minHeight: statusLine)
+            .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity)
     }
 
+    // Tier 2: what to do now. It crossfades on a step change inside a fixed space.
+    private var stepTier: some View {
+        ZStack(alignment: .top) {
+            if let c = current {
+                VStack(spacing: BL.Space.s) {
+                    Text(c.name)
+                        .font(BLFont.title)
+                        .foregroundStyle(BL.Player.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .opacity(dim)
+                        .accessibilityHint(c.coaching)
+                    if let t = c.target {
+                        PlayerTarget(raw: t, ink: c.sport.playerInk, size: min(targetSize, 56))
+                            .opacity(dimSecondary)
+                    }
+                    if let rep = repLabel(at: index) {
+                        Text(rep)
+                            .font(BLFont.heading)
+                            .monospacedDigit()
+                            .foregroundStyle(BL.Player.textPrimary)
+                            .opacity(dim)
+                    }
+                    // The coaching line is for the start of a step; it then leaves its space empty so nothing moves.
+                    let fresh = c.seconds - player.stepRemaining < 8
+                    Text(c.coaching)
+                        .font(BLFont.secondary)
+                        .foregroundStyle(BL.Player.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .opacity(fresh ? dimSecondary : 0)
+                        .animation(motion.quick, value: fresh)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity)
+                .id(index)
+                .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: stepBlockHeight, alignment: .top)
+        .offset(y: settled || reduceMotion ? 0 : 8)
+        .animation(motion.page, value: index)
+    }
+
+    // Tier 3: what comes next, and where this is in the session.
+    private var lowerTier: some View {
+        VStack(spacing: BL.Space.m) {
+            nextRow
+            VStack(spacing: BL.Space.xs) {
+                ProfileView(steps: session.steps, mode: .player(progress: player.elapsed),
+                            height: min(stripHeight, 72), ruler: false, onBlack: true)
+                    .transaction { $0.animation = nil }
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Step \(index + 1) of \(session.steps.count)")
+                    Spacer(minLength: BL.Space.s)
+                    Text("\(duration(sessionRemaining)) left")
+                }
+                .font(BLFont.caption)
+                .monospacedDigit()
+                .foregroundStyle(BL.Player.textSecondary)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(placeText), \(spokenSessionLeft) left in the session")
+            }
+        }
+        .opacity(dimSecondary)
+    }
+
     /// Where the athlete is: the rep inside a set when there is one, otherwise the step count.
     private var placeText: String {
-        repLabel(at: index) ?? "step \(index + 1) of \(session.steps.count)"
+        repLabel(at: index) ?? "Step \(index + 1) of \(session.steps.count)"
     }
 
     @ViewBuilder private var nextRow: some View {
@@ -367,59 +550,78 @@ struct PlayerView: View {
             let name = cue(at: index + 1) ?? n.name
             // A step named "Steady hard run, 15 min" already says its length.
             let showDuration = !n.name.contains(duration(n.seconds))
-            // "Next" has its own fixed column, so a name that wraps lines up under itself, not under the word Next.
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("Next").fontWeight(.semibold).frame(width: nextWidth, alignment: .leading)
+            let detail = [showDuration ? duration(n.seconds) : nil, n.target].compactMap { $0 }.joined(separator: ", ")
+            // "Next" has its own column, so a name that wraps lines up under itself, not under the word Next.
+            HStack(alignment: .firstTextBaseline, spacing: BL.Space.m) {
+                Text("Next")
+                    .font(BLFont.secondary)
+                    .foregroundStyle(BL.Player.textSecondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name).fixedSize(horizontal: false, vertical: true)
-                    let detail = [showDuration ? duration(n.seconds) : nil, n.target].compactMap { $0 }.joined(separator: " \u{00B7} ")
-                    if !detail.isEmpty { Text(detail).monospacedDigit().font(.body) }
+                    Text(name).font(BLFont.headline).foregroundStyle(BL.Player.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !detail.isEmpty {
+                        Text(detail).font(BLFont.secondary).monospacedDigit().foregroundStyle(BL.Player.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
             }
-            .font(.title3)
-            .foregroundStyle(BL.Player.textSecondary)
-            .accessibilityElement(children: .combine)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(["Next", name, duration(n.seconds), n.target].compactMap { $0 }.joined(separator: ", "))
         } else {
-            Text("Last step").font(.title3).foregroundStyle(BL.Player.textSecondary)
+            HStack(alignment: .firstTextBaseline, spacing: BL.Space.m) {
+                Text("Next").font(BLFont.secondary).foregroundStyle(BL.Player.textSecondary).accessibilityHidden(true)
+                Text("Last step").font(BLFont.headline).foregroundStyle(BL.Player.textPrimary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private var plate: some View {
-        HStack(spacing: 28) {
-            Button { Task { await player.skip(by: -1) } } label: {
-                Image(systemName: "backward.end.fill")
-                    .font(.title2)
-                    .frame(width: 64, height: 64)
-                    .foregroundStyle(index == 0 ? BL.Player.textSecondary.opacity(0.5) : BL.Player.textPrimary)
-                    .animation(Motion(reduce: reduceMotion).animation(.easeInOut(duration: 0.2)), value: index == 0)
-            }
-            .accessibilityLabel("Previous step")
-            .disabled(index == 0)
+    private let controlHeight: CGFloat = 104
+
+    /// One large pause button, with the two skips out at the edges where a thumb does not find them by accident.
+    private var controls: some View {
+        HStack(spacing: 0) {
+            skipButton(symbol: "backward.end.fill", label: "Previous step", delta: -1, enabled: index > 0)
+            Spacer(minLength: 40)
             Button {
                 if player.isPaused { Task { await player.resume() } } else { player.pause() }
             } label: {
                 Image(systemName: player.isPaused ? "play.fill" : "pause.fill")
-                    .font(.title.weight(.semibold))
+                    .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(BL.Player.onAccent)
-                    .frame(width: 72, height: 72)
+                    .frame(width: 88, height: 88)
                     .background(BL.Player.accent, in: Circle())
+                    .contentShape(Circle())
                     .contentTransition(.symbolEffect(.replace))
             }
+            .buttonStyle(PressScaleStyle(scale: 0.92))
             .accessibilityLabel(player.isPaused ? "Resume" : "Pause")
-            Button { Task { await player.skip(by: 1) } } label: {
-                Image(systemName: "forward.end.fill")
-                    .font(.title2)
-                    .frame(width: 64, height: 64)
-                    .foregroundStyle(next == nil ? BL.Player.textSecondary.opacity(0.5) : BL.Player.textPrimary)
-                    .animation(Motion(reduce: reduceMotion).animation(.easeInOut(duration: 0.2)), value: next == nil)
-            }
-            .accessibilityLabel("Next step")
-            .disabled(next == nil)
+            Spacer(minLength: 40)
+            skipButton(symbol: "forward.end.fill", label: "Next step", delta: 1, enabled: next != nil)
         }
-        .frame(maxWidth: .infinity, minHeight: 88)
+        .padding(.horizontal, BL.Space.m)
+        .frame(maxWidth: .infinity, minHeight: controlHeight)
         .modifier(PlateBackground())
+    }
+
+    private func skipButton(symbol: String, label: String, delta: Int, enabled: Bool) -> some View {
+        Button {
+            skipTarget = player.stepIndex + delta
+            Task { await player.skip(by: delta) }
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(enabled ? BL.Player.textPrimary : BL.Player.textSecondary.opacity(0.5))
+                .frame(width: 56, height: 56)
+                .background(BL.plateRaised, in: Circle())
+                .contentShape(Circle())
+                .animation(motion.quick, value: enabled)
+        }
+        .buttonStyle(PressScaleStyle())
+        .accessibilityLabel(label)
+        .disabled(!enabled)
     }
 
     // MARK: Rep context
@@ -438,10 +640,10 @@ struct PlayerView: View {
         return done < total ? Rep(number: done + 1, total: total, isRest: true) : nil
     }
 
-    /// Display line: "rep 3 of 8", or "rest, then rep 4 of 8" between reps. Nil outside a set.
+    /// Display line: "Rep 3 of 8", or "Rest, then rep 4 of 8" between reps. Nil outside a set.
     private func repLabel(at i: Int) -> String? {
         guard let r = rep(at: i) else { return nil }
-        return r.isRest ? "rest, then rep \(r.number) of \(r.total)" : "rep \(r.number) of \(r.total)"
+        return r.isRest ? "Rest, then rep \(r.number) of \(r.total)" : "Rep \(r.number) of \(r.total)"
     }
 
     /// Phrase for voice, notifications and announcements: "Threshold, rep 2 of 2", "Rest, then rep 4 of 8". Nil outside a set.
@@ -471,6 +673,61 @@ struct PlayerView: View {
         let minutes = Int((sessionRemaining / 60).rounded(.up))
         guard minutes > 0 else { return "less than a minute" }
         return Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .wide))
+    }
+}
+
+/// Content that sits in the middle of the room it has, and scrolls when the text is too large to fit.
+private struct FitsOrScrolls<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                content
+                Spacer(minLength: 0)
+            }
+            ScrollView { content }
+        }
+    }
+}
+
+/// A step target at arm's length: the number large, its unit smaller beside it. "easy" and other words stay one size.
+private struct PlayerTarget: View {
+    var raw: String
+    var ink: Color
+    var size: CGFloat
+
+    /// Longest first, so " per 100 m" is matched before " m".
+    private static let units = [" per 100 m", " per km", " watts", " min", " km", " m", " s"]
+
+    private var split: (value: String, unit: String)? {
+        for u in Self.units where raw.hasSuffix(u) {
+            let value = String(raw.dropLast(u.count))
+            guard let last = value.last, last.isNumber else { continue }
+            return (value, String(u.dropFirst()))
+        }
+        return nil
+    }
+
+    private var spoken: String {
+        raw.replacingOccurrences(of: " per 100 m", with: " per 100 meters")
+            .replacingOccurrences(of: " per km", with: " per kilometer")
+    }
+
+    var body: some View {
+        let big = Font.system(size: size, weight: .semibold).monospacedDigit()
+        Group {
+            if let s = split {
+                Text("\(Text(s.value).font(big)) \(Text(s.unit).font(.system(size: size * 0.6, weight: .semibold)))")
+            } else {
+                Text(raw).font(big)
+            }
+        }
+        .foregroundStyle(ink)
+        .multilineTextAlignment(.center)
+        .lineLimit(2)
+        .minimumScaleFactor(0.7)
+        .accessibilityLabel(spoken)
     }
 }
 

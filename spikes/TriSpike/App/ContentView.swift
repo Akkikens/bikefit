@@ -151,6 +151,8 @@ enum LaunchArgs {
 ///   -screenPlayer                     open the phone player on today's session (or the first one with intervals)
 ///   -mutePlayer                       the player stays silent: no voice cues, no notification sound, no audio session.
 ///                                     Always pass it with -screenPlayer in a screenshot run.
+///   -playerReady / -playerPaused / -playerFinish   with -screenPlayer: hold the ready screen, pause right after
+///                                     the start, or show the finish panel without running a session.
 ///   -shotScroll <points>              open a screen already scrolled down by that many points (screens that use
 ///                                     `.shotScroll()` or `.remembersScroll(_:)` on their root scroll view)
 ///   -screenDetail                     handled by TodayView
