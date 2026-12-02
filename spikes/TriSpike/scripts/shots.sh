@@ -3,7 +3,8 @@
 # Usage: scripts/shots.sh <out-dir> [theme] [light|dark] [udid]
 # Each frame is a cold launch with the screenshot launch arguments from ContentView.swift (LaunchConfig).
 # The iPhone Duo has two displays: SHOT_DISPLAY=1 is the outer phone sized one (hinge closed), 3 the inner one.
-# Silent: the player is left out because opening it by launch flag starts the session and speaks its first cue.
+# Silent: the player frames always pass -mutePlayer, so no voice cue, notification sound or audio session.
+# The -lower frames open a screen scrolled down by -shotScroll points.
 set -u
 OUT=${1:?out dir}
 THEME=${2:-voltage}
@@ -34,4 +35,11 @@ shot race-morning 3 -screen race -raceMorning
 shot learn 3 -screen methods
 shot connections 3 -screenConnections
 shot glossary 3 -screenGlossary ftp
+shot today-lower 3 -screen today -readinessFixture onTrack -shotScroll 520
+shot detail-lower 3 -screenDetail -shotScroll 520
+shot week-lower 3 -screen week -shotScroll 520
+shot race-lower 3 -screen race -shotScroll 520
+shot learn-lower 3 -screen methods -shotScroll 520
+shot player-ready 3 -screenPlayer -mutePlayer
+shot player 9 -screenPlayer -mutePlayer
 xcrun simctl terminate "$UDID" $BID >/dev/null 2>&1

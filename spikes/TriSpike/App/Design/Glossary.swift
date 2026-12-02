@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Plain language for triathlon shorthand. Every jargon word in the UI is wrapped in `JargonText`, which shows a small
-/// info glyph and opens the explanation. Copy rules: no em or en dashes, say what it is for, give a number when it helps.
+/// Plain language for triathlon shorthand. Every jargon word in the UI is wrapped in `JargonText`, which underlines it
+/// with dots and opens the explanation. Copy rules: no em or en dashes, say what it is for, give a number when it helps.
 enum Term: String, CaseIterable, Identifiable {
     case css, ftp, lthr, threshold, brick, rpe, zone, warmUp, coolDown, sweetSpot
     case base, build, peak, taper, recoveryWeek, testWeek
@@ -120,74 +120,108 @@ enum Term: String, CaseIterable, Identifiable {
     }
 }
 
-/// Text with a small info glyph. Tapping opens the explanation. Use for any term in `Term`.
+/// A word that has an explanation: the text with a dotted underline and no extra glyph. Tapping opens the glossary
+/// sheet, the one presentation everywhere. The tap area is 44 pt tall while the layout keeps the height of the text,
+/// so a term can sit in a line of labels without stretching it. Use for any term in `Term`.
 struct JargonText: View {
     var term: Term
     var label: String? = nil
-    var font: Font = .body
-    var ink: Color = BL.textPrimary
+    var font: Font = BLFont.body
+    /// Nil means primary ink, or the plate's ink on a plate.
+    var ink: Color? = nil
     @State private var showing = false
+    @Environment(\.onPlate) private var onPlate
+
+    /// Extra tap height above and below the text. A footnote line is 18 pt, so 13 on each side reaches 44.
+    private static let reach: CGFloat = 13
 
     var body: some View {
+        let color = ink ?? (onPlate ? BL.onPlate : BL.textPrimary)
         Button { showing = true } label: {
-            HStack(spacing: 4) {
-                Text(label ?? term.title).font(font).foregroundStyle(ink)
-                Image(systemName: "info.circle")
-                    .font(.footnote)
-                    .foregroundStyle(BL.textSecondary)
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            Text(label ?? term.title)
+                .font(font)
+                .foregroundStyle(color)
+                .underline(true, pattern: .dot, color: onPlate ? BL.onPlateSecondary : BL.textSecondary)
+                .multilineTextAlignment(.leading)
+                .padding(.vertical, Self.reach)
+                .contentShape(Rectangle())
+                .padding(.vertical, -Self.reach)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle(scale: 1))
         .accessibilityLabel("\(label ?? term.title). Explain")
         .sheet(isPresented: $showing) { GlossarySheet(term: term) }
     }
 }
 
+/// One term explained: the term, one short line, then the longer explanation, all in reading ink. No navigation
+/// bar; the sheet opens at half height and can be pulled up. "See all words" opens the whole glossary inside it.
 struct GlossarySheet: View {
     var term: Term
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: BL.Space.l) {
-                    Text(term.title).font(.title2.weight(.semibold)).foregroundStyle(BL.textPrimary)
-                    Text(term.short).font(.title3).foregroundStyle(BL.textPrimary)
-                    Text(term.explanation).font(.body).foregroundStyle(BL.textSecondary).lineSpacing(3)
+                    Text(term.title).font(BLFont.title).foregroundStyle(BL.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(term.short).font(BLFont.body).foregroundStyle(BL.textPrimary)
+                    Text(term.explanation).font(BLFont.body).foregroundStyle(BL.textPrimary).lineSpacing(3)
+                    NavigationLink("See all words") { GlossaryList() }
+                        .buttonStyle(LinkButtonStyle())
+                        .padding(.top, BL.Space.s)
                 }
-                .padding(BL.Space.gutter)
+                .padding(.horizontal, BL.Space.gutter)
+                .padding(.top, BL.Space.xxl)
+                .padding(.bottom, BL.Space.xl)
+                .frame(maxWidth: BL.Space.readingWidth, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(BL.background.ignoresSafeArea())
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .presentationCornerRadius(BL.Radius.sheet)
     }
 }
 
-/// The full glossary as a list, for Methods.
+/// The full glossary as a searchable list.
 struct GlossaryList: View {
+    @State private var query = ""
+
+    private var terms: [Term] {
+        let wanted = query.trimmingCharacters(in: .whitespaces)
+        guard !wanted.isEmpty else { return Term.allCases }
+        return Term.allCases.filter {
+            $0.title.localizedCaseInsensitiveContains(wanted) || $0.short.localizedCaseInsensitiveContains(wanted)
+        }
+    }
+
     var body: some View {
         List {
-            ForEach(Term.allCases) { t in
+            ForEach(terms) { t in
                 NavigationLink {
                     GlossarySheetPage(term: t)
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(t.title).font(.body.weight(.medium))
-                        Text(t.short).font(.subheadline).foregroundStyle(BL.textSecondary)
+                        Text(t.title).font(BLFont.headline).foregroundStyle(BL.textPrimary)
+                        Text(t.short).font(BLFont.secondary).foregroundStyle(BL.textSecondary)
                     }
                     .padding(.vertical, 2)
                 }
+                .listRowBackground(BL.surface)
             }
         }
-        .navigationTitle("Glossary")
+        .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(BL.background.ignoresSafeArea())
+        .searchable(text: $query, prompt: "Search words")
+        .overlay {
+            if terms.isEmpty { ContentUnavailableView.search(text: query) }
+        }
+        .navigationTitle("Glossary")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -196,10 +230,11 @@ private struct GlossarySheetPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BL.Space.l) {
-                Text(term.short).font(.title3).foregroundStyle(BL.textPrimary)
-                Text(term.explanation).font(.body).foregroundStyle(BL.textSecondary).lineSpacing(3)
+                Text(term.short).font(BLFont.body).foregroundStyle(BL.textPrimary)
+                Text(term.explanation).font(BLFont.body).foregroundStyle(BL.textPrimary).lineSpacing(3)
             }
             .padding(BL.Space.gutter)
+            .frame(maxWidth: BL.Space.readingWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(BL.background.ignoresSafeArea())

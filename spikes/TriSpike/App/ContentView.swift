@@ -24,6 +24,8 @@ struct ContentView: View {
         _playerSession = State(initialValue: launch.playerSmoke ? Demo.smokeSession : nil)
         _forcedOnboardingStep = State(initialValue: launch.onboardingStep)
         _glossaryTerm = State(initialValue: launch.glossaryTerm)
+        // Navigation bars created from here on carry the theme's title voice.
+        BLNavigation.apply()
     }
 
     private var showOnboarding: Bool {
@@ -31,20 +33,29 @@ struct ContentView: View {
     }
 
     var body: some View {
+        let motion = Motion(reduce: reduceMotion)
         ZStack {
-            if showOnboarding {
-                OnboardingFlow(initialStep: forcedOnboardingStep ?? 0, onFinish: { finishOnboarding() })
-                    .transition(.opacity)
-            } else {
-                mainTabs
-                    .transition(.opacity)
+            ZStack {
+                if showOnboarding {
+                    OnboardingFlow(initialStep: forcedOnboardingStep ?? 0, onFinish: { finishOnboarding() })
+                        // Setup leaves quickly so the plan has the stage.
+                        .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(motion.quick)))
+                } else {
+                    mainTabs
+                        // The plan arrives: a short rise and a fade, or the fade alone under Reduce Motion.
+                        .transition(.asymmetric(
+                            insertion: reduceMotion ? .opacity : .offset(y: Motion.rise).combined(with: .opacity),
+                            removal: .opacity))
+                }
             }
+            // Tokens are read when a view is built, so a new theme rebuilds the shell (the selected tab is kept here).
+            .id(themes.theme)
+            .transition(.opacity)
         }
-        // Tokens are read when a view is built, so a new theme rebuilds the shell (the selected tab is kept here).
-        .id(themes.theme)
         .background(BL.background.ignoresSafeArea())
-        // A cross fade, or an instant swap under Reduce Motion.
-        .animation(Motion(reduce: reduceMotion).animation(.easeInOut(duration: 0.4)), value: showOnboarding)
+        // A new look fades in over the old one.
+        .animation(motion.themeFade, value: themes.theme)
+        .animation(motion.moment, value: showOnboarding)
         // Finishing setup is a moment: one success tap as the plan appears.
         .sensoryFeedback(.success, trigger: setup.data.hasOnboarded) { _, done in done }
     }
@@ -52,7 +63,7 @@ struct ContentView: View {
     private var mainTabs: some View {
         TabView(selection: $tab) {
             TodayView(playerSession: $playerSession)
-                .tabItem { Label("Today", systemImage: "sun.max") }
+                .tabItem { Label("Today", systemImage: "calendar.day.timeline.left") }
                 .tag(Tab.today)
             WeekView(playerSession: $playerSession)
                 .tabItem { Label("Week", systemImage: "calendar") }
@@ -61,7 +72,7 @@ struct ContentView: View {
                 .tabItem { Label("Race", systemImage: "flag.checkered") }
                 .tag(Tab.race)
             MethodsView(playerSession: $playerSession, playerSmoke: $playerSmoke)
-                .tabItem { Label("Learn", systemImage: "book.closed") }
+                .tabItem { Label("You", systemImage: "person.crop.circle") }
                 .tag(Tab.methods)
         }
         .tint(BL.accent)
@@ -136,12 +147,16 @@ enum LaunchArgs {
 /// Every screenshot launch argument, read once at process start (a screenshot run must be a cold launch per frame).
 /// Creating it also applies the arguments that change saved setup, in this order: -resetSetup, -tracker, -skipOnboarding.
 ///
-///   -screen today|week|race|methods   open that tab
+///   -screen today|week|race|methods   open that tab (methods is the You tab)
 ///   -screenPlayer                     open the phone player on today's session (or the first one with intervals)
+///   -mutePlayer                       the player stays silent: no voice cues, no notification sound, no audio session.
+///                                     Always pass it with -screenPlayer in a screenshot run.
+///   -shotScroll <points>              open a screen already scrolled down by that many points (screens that use
+///                                     `.shotScroll()` or `.remembersScroll(_:)` on their root scroll view)
 ///   -screenDetail                     handled by TodayView
 ///   -screenOnboarding N               show onboarding at step N (0 based), even if setup is done
 ///   -screenGlossary <term>            glossary sheet for a Term raw value, over Today
-///   -screenConnections                open the Connections screen (Learn tab)
+///   -screenConnections                open the Connections screen (You tab)
 ///   -tracker appleWatch|whoop|oura|garmin|otherWatch|phoneOnly   (a comma list picks several: -tracker appleWatch,oura)
 ///   -readinessFixture none|calibrating|onTrack|below|stale        made up nights for the simulator
 ///   -resetSetup                       clear setup, so onboarding shows

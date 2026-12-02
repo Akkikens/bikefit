@@ -131,4 +131,102 @@ final class ThemeContrastTests: XCTestCase {
         Theme.active = .tideline
         XCTAssertEqual(BL.Radius.button, 12)
     }
+
+    // MARK: The plate, the signal and the sport tints
+
+    func testTextAndSignalMeetAAOnThePlate() {
+        for t in Theme.allCases { for s in schemes(t) {
+            let p = s.palette
+            for (bgName, bg) in [("plate", p.plate), ("plateRaised", p.plateRaised)] {
+                check(p.onPlate, on: bg, 4.5, "\(s.name) onPlate on \(bgName)")
+                check(p.onPlateSecondary, on: bg, 4.5, "\(s.name) onPlateSecondary on \(bgName)")
+                check(p.signal, on: bg, 4.5, "\(s.name) signal on \(bgName)")
+            }
+            check(p.onSignal, on: p.signal, 4.5, "\(s.name) onSignal on signal")
+        } }
+    }
+
+    /// On the plate the sport and status colours are the dark palette's, in light and in dark.
+    func testSportAndStatusColoursOfTheDarkPaletteAreReadableOnThePlate() {
+        for t in Theme.allCases {
+            let d = t.dark
+            let inks: [(String, UInt32)] = [("swimInk", d.swimInk), ("bikeInk", d.bikeInk), ("runInk", d.runInk), ("brickInk", d.brickInk),
+                                            ("strengthInk", d.strengthInk), ("success", d.success), ("warning", d.warning), ("destructive", d.destructive)]
+            let fills: [(String, UInt32)] = [("swimFill", d.swimFill), ("bikeFill", d.bikeFill), ("runFill", d.runFill),
+                                             ("brickFill", d.brickFill), ("strengthFill", d.strengthFill)]
+            for s in schemes(t) {
+                for (bgName, bg) in [("plate", s.palette.plate), ("plateRaised", s.palette.plateRaised)] {
+                    for (name, ink) in inks { check(ink, on: bg, 4.5, "\(s.name) dark \(name) on \(bgName)") }
+                    for (name, fill) in fills { check(fill, on: bg, 3, "\(s.name) dark \(name) on \(bgName)") }
+                }
+            }
+        }
+    }
+
+    func testEachSportInkAndPrimaryTextMeetAAOnItsTint() {
+        for t in Theme.allCases { for s in schemes(t) {
+            let p = s.palette
+            let pairs: [(String, UInt32, UInt32)] = [("swim", p.swimInk, p.swimTint), ("bike", p.bikeInk, p.bikeTint), ("run", p.runInk, p.runTint),
+                                                     ("brick", p.brickInk, p.brickTint), ("strength", p.strengthInk, p.strengthTint)]
+            for (name, ink, tint) in pairs {
+                check(ink, on: tint, 4.5, "\(s.name) \(name) ink on its tint")
+                check(p.textPrimary, on: tint, 4.5, "\(s.name) textPrimary on \(name) tint")
+            }
+        } }
+    }
+
+    /// Lime needs ink: on Voltage's light canvas and group the signal is far too faint to stand alone.
+    func testTheVoltageSignalNeverStandsAloneOnALightSurface() {
+        let p = Theme.voltage.light
+        XCTAssertEqual(p.signal, 0xC8FF00)
+        XCTAssertLessThan(Self.ratio(p.signal, p.background), 3)
+        XCTAssertLessThan(Self.ratio(p.signal, p.surface), 3)
+        // In light the accent is ink and carries the signal; in dark the accent is the signal.
+        XCTAssertEqual(p.onAccent, p.signal)
+        XCTAssertEqual(Theme.voltage.dark.accent, Theme.voltage.dark.signal)
+    }
+
+    /// Hue of a colour in degrees, 0 to 360.
+    static func hue(_ hex: UInt32) -> Double {
+        let r = Double((hex >> 16) & 0xFF) / 255, g = Double((hex >> 8) & 0xFF) / 255, b = Double(hex & 0xFF) / 255
+        let hi = max(r, g, b), lo = min(r, g, b), delta = hi - lo
+        guard delta > 0 else { return 0 }
+        var h: Double
+        if hi == r { h = (g - b) / delta } else if hi == g { h = 2 + (b - r) / delta } else { h = 4 + (r - g) / delta }
+        h *= 60
+        return h < 0 ? h + 360 : h
+    }
+
+    func testTheHueFunctionMatchesKnownValues() {
+        XCTAssertEqual(Self.hue(0xFF0000), 0, accuracy: 0.01)
+        XCTAssertEqual(Self.hue(0x00FF00), 120, accuracy: 0.01)
+        XCTAssertEqual(Self.hue(0x0000FF), 240, accuracy: 0.01)
+        XCTAssertEqual(Self.hue(0xFF00FF), 300, accuracy: 0.01)
+    }
+
+    /// Swim is blue, bike is orange to amber, run is pink, in every theme and both appearances.
+    func testEachSportKeepsItsHueFamilyInEveryTheme() {
+        for t in Theme.allCases { for s in schemes(t) {
+            let p = s.palette
+            let families: [(String, UInt32, ClosedRange<Double>)] = [
+                ("swimInk", p.swimInk, 190...220), ("swimFill", p.swimFill, 190...220),
+                ("bikeInk", p.bikeInk, 15...50), ("bikeFill", p.bikeFill, 15...50),
+                ("runInk", p.runInk, 325...355), ("runFill", p.runFill, 325...355),
+            ]
+            for (name, color, range) in families {
+                let h = Self.hue(color)
+                XCTAssertTrue(range.contains(h), "\(s.name) \(name): hue \(String(format: "%.0f", h)) is outside \(range)")
+            }
+        } }
+    }
+
+    func testGroupsAreTheSameRadiusInEveryThemeAndThePlateFollowsTheTheme() {
+        let saved = Theme.active
+        defer { Theme.active = saved }
+        for (theme, hero) in [(Theme.voltage, 24.0), (.tideline, 28.0), (.midnightPlum, 30.0)] {
+            Theme.active = theme
+            XCTAssertEqual(BL.Radius.group, 16)
+            XCTAssertEqual(BL.Radius.hero, hero)
+        }
+    }
 }

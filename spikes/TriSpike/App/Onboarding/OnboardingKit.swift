@@ -1,12 +1,12 @@
 import SwiftUI
 import UIKit
 
-// Shared pieces for the onboarding steps: page scaffold, choice card, day chips, toggle row,
+// Shared pieces for the onboarding steps: page scaffold, choice row, day circles, toggle row,
 // and the local plan preview math. Nothing here touches the network or the real plan engine.
 
 // MARK: Page scaffold
 
-/// One onboarding screen: a large clear headline, one plain sentence on why we ask, then the content.
+/// One onboarding screen: the title in the screen title voice, one plain sentence on why we ask, then the content.
 struct OBPage<Content: View>: View {
     private let title: String
     private let why: String
@@ -19,15 +19,15 @@ struct OBPage<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BL.Space.xl) {
+        VStack(alignment: .leading, spacing: BL.Space.sectionGap) {
             VStack(alignment: .leading, spacing: BL.Space.s) {
                 Text(title)
-                    .font(.largeTitle.weight(.bold))
+                    .font(BLFont.screenTitle)
                     .foregroundStyle(BL.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Text(why)
-                    .font(.body)
+                    .font(BLFont.body)
                     .foregroundStyle(BL.textSecondary)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -39,20 +39,16 @@ struct OBPage<Content: View>: View {
     }
 }
 
-/// Small caps section label.
+/// A section head inside an onboarding page.
 struct OBSectionLabel: View {
     var text: String
-    var body: some View {
-        Text(text)
-            .blLabel()
-            .foregroundStyle(BL.textSecondary)
-            .accessibilityAddTraits(.isHeader)
-    }
+    var body: some View { SectionHeading(text) }
 }
 
 // MARK: Choice card
 
-/// A selectable card. Selection is shown by a filled check mark and a heavier edge, never by color alone.
+/// A selectable row on a group. The mark at its end is always there: an empty circle, or a filled check in the
+/// accent when chosen. Choosing never changes the row's size or draws a border, and it ticks once.
 struct OBChoiceCard<Content: View>: View {
     private let selected: Bool
     private let action: () -> Void
@@ -66,26 +62,15 @@ struct OBChoiceCard<Content: View>: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .top, spacing: BL.Space.m) {
+            HStack(alignment: .center, spacing: BL.Space.m) {
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(selected ? BL.accent : BL.textSecondary)
-                    .frame(minWidth: 28, minHeight: 28)
-                    .accessibilityHidden(true)
+                ChoiceMark(selected: selected)
             }
-            .card()
-            .overlay {
-                if selected {
-                    RoundedRectangle(cornerRadius: BL.Radius.card, style: .continuous)
-                        .strokeBorder(BL.accent, lineWidth: 2)
-                }
-            }
-            .contentShape(RoundedRectangle(cornerRadius: BL.Radius.card, style: .continuous))
+            .group()
+            .contentShape(RoundedRectangle(cornerRadius: BL.Radius.group, style: .continuous))
         }
-        // The card sinks a little under the finger and ticks once when it becomes the chosen one.
-        .buttonStyle(PressScaleStyle(scale: 0.98, haptic: false))
+        .buttonStyle(CardPressStyle())
         .sensoryFeedback(.selection, trigger: selected) { _, now in now }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
@@ -94,26 +79,28 @@ struct OBChoiceCard<Content: View>: View {
 
 // MARK: Toggle row
 
-/// A toggle with a title and one plain line under it.
+/// A system toggle with a title and one plain line under it. It is a row: place it on a group.
 struct OBToggleRow: View {
     var title: String
     var detail: String
     var symbol: String? = nil
     @Binding var isOn: Bool
+    @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 22
+    @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = 28
 
     var body: some View {
         Toggle(isOn: $isOn) {
             HStack(alignment: .top, spacing: BL.Space.m) {
                 if let symbol {
                     Image(systemName: symbol)
-                        .font(.title3)
+                        .font(.system(size: glyphSize, weight: .semibold))
                         .foregroundStyle(BL.textPrimary)
-                        .frame(width: 28)
+                        .frame(width: glyphWidth)
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.body.weight(.semibold)).foregroundStyle(BL.textPrimary)
-                    Text(detail).font(.subheadline).foregroundStyle(BL.textSecondary)
+                    Text(title).font(BLFont.bodyEmphasis).foregroundStyle(BL.textPrimary)
+                    Text(detail).font(BLFont.secondary).foregroundStyle(BL.textSecondary)
                 }
             }
         }
@@ -135,42 +122,49 @@ enum OBDays {
     }
 }
 
-/// Seven weekday chips, Monday first. 44 pt targets. Wraps to a grid at large text sizes.
+/// Seven weekday circles, Monday first, each 44 pt. Chosen days are filled with the accent, the others with the
+/// quiet control fill. Wraps to a grid at large text sizes.
 struct OBDayChips: View {
     var selected: Set<Int>
     /// Days that can be toggled. Others are dimmed and inert.
     var enabled: Set<Int> = Set(OBDays.order)
     var onTap: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 4) {
-                ForEach(OBDays.order, id: \.self) { chip($0) }
+        if type >= .xxxLarge {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: BL.Space.s)], spacing: BL.Space.s) {
+                ForEach(OBDays.order, id: \.self) { chip($0, wide: true) }
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
-                ForEach(OBDays.order, id: \.self) { chip($0) }
+        } else {
+            HStack(spacing: BL.Space.xs) {
+                ForEach(OBDays.order, id: \.self) { chip($0, wide: false).frame(maxWidth: .infinity) }
             }
         }
     }
 
-    private func chip(_ day: Int) -> some View {
+    private func chip(_ day: Int, wide: Bool) -> some View {
         let on = selected.contains(day)
         let can = enabled.contains(day)
         return Button { onTap(day) } label: {
             Text(OBDays.short(day))
-                .font(.subheadline.weight(.semibold))
+                .font(BLFont.secondary.weight(.semibold))
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(on ? BL.onAccent : BL.textPrimary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(on ? BL.accent : BL.surface, in: RoundedRectangle(cornerRadius: BL.Radius.chip, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: BL.Radius.chip, style: .continuous)
-                        .strokeBorder(BL.separator, lineWidth: on ? 0 : 1)
-                )
+                // A capsule 44 pt square is a circle; on a narrow phone it narrows a little and keeps its height.
+                .frame(maxWidth: wide ? .infinity : 44, minHeight: 44)
+                .background(on ? BL.accent : BL.controlFill, in: Capsule())
+                .overlay {
+                    if contrast == .increased, !on { Capsule().strokeBorder(BL.separatorHighContrast, lineWidth: 1) }
+                }
                 .opacity(can ? 1 : 0.45)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle(scale: 0.94))
         .disabled(!can)
+        .sensoryFeedback(.selection, trigger: on)
         .accessibilityLabel(OBDays.full(day))
         .accessibilityAddTraits(on ? [.isSelected] : [])
     }

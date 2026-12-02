@@ -30,7 +30,8 @@ final class SystemBoundaryScheduler: BoundaryScheduling {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        // A screenshot run passes -mutePlayer: the notification arrives without a sound.
+        if !LaunchArgs.hasFlag("-mutePlayer") { content.sound = .default }
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false)
         try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
@@ -108,7 +109,8 @@ final class PhonePlayer: ObservableObject {
     @Published private(set) var stepIndex = 0
     @Published private(set) var steps: [Step] = []
     @Published private(set) var now = Date()
-    @Published var voiceOn = true
+    /// Voice cues start on, except in a screenshot run that passes -mutePlayer.
+    @Published var voiceOn = !LaunchArgs.hasFlag("-mutePlayer")
     @Published private(set) var lastResult: Result?
 
     private(set) var sessionName = ""
@@ -358,6 +360,8 @@ final class PhonePlayer: ObservableObject {
     }
 
     private func configureAudio() {
+        // A muted screenshot run never takes the audio session, so other audio on the Mac is left alone.
+        guard !LaunchArgs.hasFlag("-mutePlayer") else { return }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
