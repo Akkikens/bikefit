@@ -7,8 +7,21 @@ struct TodayView: View {
     @ObservedObject private var setup = UserSetup.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var type
-    @ScaledMetric(relativeTo: .body) private var profileHeight: CGFloat = 56
-    @State private var confirmEase = false
+    @ScaledMetric(relativeTo: .body) private var profileHeight: CGFloat = 104
+    @ScaledMetric(relativeTo: .largeTitle) private var doneSize: CGFloat = 56
+    @ScaledMetric(relativeTo: .body) private var rowChartWidth: CGFloat = 48
+    @ScaledMetric(relativeTo: .body) private var restDisc: CGFloat = 36
+    /// The device sentence under Start is a first-run hint: it goes once one session has been finished.
+    @AppStorage("today.followHintDone") private var followHintDone = false
+    @Namespace private var zoom
+    /// True when the open session was reached by tapping the plate, so only that push zooms out of it.
+    @State private var openedFromPlate = false
+    @State private var platePressed = false
+    /// Whether the finished chart has been inked in. A session already done when the screen opens is drawn finished.
+    @State private var inked: Bool = Demo.todaySessions.first?.state == .done
+    @State private var finished = 0
+    @State private var selected = 0
+    @State private var answeredYes = 0
     @ObservedObject private var engine = EngineAdapter.shared
     @ObservedObject private var watch = WatchSender.shared
     @State private var path: [Session] = LaunchArgs.hasFlag("-screenDetail") ? (Demo.smokeSession.map { [$0] } ?? []) : []
@@ -20,7 +33,17 @@ struct TodayView: View {
     /// The session the hero card shows: today's first one, or the next one on a rest day (only read for its name).
     private var session: Session { todaySessions.first ?? Demo.nextSession ?? Session(sport: .run, name: "Rest day", purpose: "", steps: [], watchLine: "") }
 
-    private static let dateFormat: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEEE, MMMM d"; return f }()
+    private static let dateFormat: DateFormatter = { let f = DateFormatter(); f.dateFormat = "MMMM d"; return f }()
+    private static let weekdayFormat: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEEE"; return f }()
+
+    private var motion: Motion { Motion(reduce: reduceMotion) }
+    /// "December 2, week 1 of 13". The weekday is the navigation title.
+    private var dateLine: String {
+        let week = Demo.weekLabel
+        return Self.dateFormat.string(from: Date()) + ", " + week.prefix(1).lowercased() + week.dropFirst()
+    }
+    /// One name for the session across rebuilds of the plan, for the zoom into Session detail.
+    private var plateID: String { session.engineID ?? session.name }
 
     /// What the phone player just did with today's session, while the app stays open. Cleared by the next start,
     /// and gone after a relaunch, so it is only used for the extras (the Health note, the Strava start time).
@@ -87,47 +110,125 @@ struct TodayView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: BL.Space.sectionGap) {
-                    yesterdayCard
-                    if isRestDay {
-                        restHeader
-                    } else {
-                        header
-                        VStack(alignment: .leading, spacing: BL.Space.m) {
-                            heroCard
-                            if !pinsActions { actions }
-                            alsoToday
+                    VStack(alignment: .leading, spacing: BL.Space.l) {
+                        intro
+                        if isRestDay {
+                            restHeader
+                        } else {
+                            VStack(alignment: .leading, spacing: BL.Space.cardGap) {
+                                plate
+                                actions
+                            }
                         }
                     }
-                    readinessSection
+                    if isRestDay { nextSection } else { alsoToday }
+                    yesterdayCard
                     weekSection
                 }
                 .padding(.horizontal, BL.Space.gutter)
-                .padding(.top, BL.Space.s)
-                .padding(.bottom, BL.Space.l)
+                .padding(.top, BL.Space.xs)
+                .padding(.bottom, BL.Space.xl)
             }
+            .shotScroll()
             .background(BL.background.ignoresSafeArea())
             .bottomEdgeSolid()
-            // At the largest sizes the buttons would sit screens down, so they stay on screen above the tab bar.
-            .safeAreaInset(edge: .bottom) {
-                if pinsActions && !isRestDay {
-                    actions
-                        .padding(.horizontal, BL.Space.gutter)
-                        .padding(.vertical, BL.Space.s)
-                        .background(BL.background)
+            // At the largest sizes the buttons would sit screens down, so the way to start stays on screen above the tab bar.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if pinsActions {
+                    PinnedActionBar {
+                        SessionActions(session: session, playerSession: $playerSession, showsMarkDone: false, inBar: true) { markDone() }
+                    }
                 }
             }
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationTitle(Self.weekdayFormat.string(from: Demo.today))
+            .toolbarTitleDisplayMode(.large)
             .task {
                 // A workout already in Health settles its session before the athlete is asked about it.
                 await HealthMatchCoordinator.run()
                 await ReadinessCoordinator.shared.refreshAndSync()
             }
-            .navigationDestination(for: Session.self) { SessionDetailView(session: $0, playerSession: $playerSession) }
+            .navigationDestination(for: Session.self) { opened in
+                let detail = SessionDetailView(session: opened, playerSession: $playerSession)
+                // Only the plate zooms into its session. The week strip and the rows push the ordinary way.
+                if openedFromPlate && !reduceMotion && (opened.engineID ?? opened.name) == plateID {
+                    detail.navigationTransition(.zoom(sourceID: plateID, in: zoom))
+                } else {
+                    detail
+                }
+            }
+            // The one authored moment: a finished session inks its chart in, once, with a success tap on the same frame.
+            .onChange(of: isDone) { _, done in
+                if done {
+                    followHintDone = true
+                    inkIn(haptic: true)
+                } else {
+                    inked = false
+                }
+            }
+            .onChange(of: playerSession == nil) { _, closed in
+                if closed { inkIn(after: .milliseconds(350), haptic: true) }
+            }
+            .onChange(of: path.isEmpty) { _, back in
+                if back { inkIn(after: .milliseconds(350), haptic: false) }
+            }
+            .onChange(of: plateID) { _, _ in inked = isDone }
+            .sensoryFeedback(.success, trigger: finished)
+            .sensoryFeedback(.success, trigger: answeredYes)
+            .sensoryFeedback(.selection, trigger: selected)
         }
     }
 
-    /// Pinned only while there are buttons to press; the finished-session summary scrolls with the page.
-    private var pinsActions: Bool { type.isAccessibilitySize && !isDone }
+    /// Pinned only while there is a session to start; everything else scrolls with the page.
+    private var pinsActions: Bool { type.isAccessibilitySize && !isRestDay && !isDone && session.state == .planned }
+
+    /// Done, skip, put back, ease and undo move the page gently instead of cutting.
+    private func change(_ body: () -> Void) { withAnimation(motion.layout, body) }
+
+    private func open(_ s: Session, fromPlate: Bool = false) {
+        openedFromPlate = fromPlate
+        path.append(s)
+    }
+
+    /// The same call Session detail makes. The success tap comes with the chart inking in.
+    private func markDone() {
+        change { engine.recordCompletion(of: session, minutes: session.minutes, markedByHand: true) }
+    }
+
+    /// Fills the finished chart from the left, once, and only while Today is the screen being looked at: a session
+    /// finished in the player or marked done in Session detail inks in when the athlete comes back.
+    private func inkIn(after delay: Duration? = nil, haptic: Bool) {
+        guard isDone, !inked, path.isEmpty, playerSession == nil else { return }
+        Task { @MainActor in
+            if let delay { try? await Task.sleep(for: delay) }
+            guard isDone, !inked else { return }
+            withAnimation(motion.draw) { inked = true }
+            if haptic { finished += 1 }
+        }
+    }
+
+    // MARK: Date and readiness
+
+    /// The date and week in one line, and under it the readiness line. The weekday is the title above.
+    private var intro: some View {
+        VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+            Text(dateLine)
+                .font(BLFont.secondary)
+                .foregroundStyle(BL.textSecondary)
+            readinessSection
+        }
+    }
+
+    /// One plain line about last night. Hidden when no connected device can supply sleep or heart data.
+    @ViewBuilder private var readinessSection: some View {
+        let m = engine.model
+        if let line = ReadinessPlainCopy.line(assessment: m.readiness, event: m.readinessEvent, kept: m.readinessKept,
+                                              hasSources: setup.data.hasRecoverySource) {
+            ReadinessLineView(model: line) {
+                change { ReadinessCoordinator.shared.keepPlannedSession(on: Demo.today) }
+                selected += 1
+            }
+        }
+    }
 
     // MARK: Yesterday
 
@@ -135,81 +236,76 @@ struct TodayView: View {
     @ViewBuilder private var yesterdayCard: some View {
         if let s = YesterdayPrompt.session(in: engine.model.yesterday) {
             VStack(alignment: .leading, spacing: BL.Space.m) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Yesterday").blLabel().foregroundStyle(BL.textSecondary)
-                    HStack(spacing: BL.Space.s) {
-                        Image(systemName: s.sport.symbol()).foregroundStyle(s.sport.ink)
-                        Text(s.name).font(.body.weight(.medium)).foregroundStyle(BL.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                        Text("\(s.minutes) min").blLabel().foregroundStyle(BL.textSecondary)
-                    }
+                VStack(alignment: .leading, spacing: BL.Space.xs) {
+                    Text("Yesterday: \(s.name)")
+                        .font(BLFont.headline)
+                        .foregroundStyle(BL.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(YesterdayPrompt.question)
-                        .font(.headline)
+                        .font(BLFont.body)
                         .foregroundStyle(BL.textPrimary)
                         .accessibilityAddTraits(.isHeader)
                 }
                 .accessibilityElement(children: .combine)
-                HStack(spacing: BL.Space.m) {
-                    Button(YesterdayPrompt.no) { engine.skip(s) }
-                        .buttonStyle(SecondaryButtonStyle())
-                        .accessibilityHint("Marks yesterday's session skipped. You can put it back from the Week tab.")
-                    Button(YesterdayPrompt.yes) {
-                        engine.recordCompletion(of: s, minutes: s.minutes, markedByHand: true)
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .accessibilityHint("Marks yesterday's session done at its planned \(s.minutes) minutes")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: BL.Space.s) { yesterdayNo(s); yesterdayYes(s) }
+                    VStack(alignment: .leading, spacing: BL.Space.s) { yesterdayNo(s); yesterdayYes(s) }
                 }
             }
-            .card()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .group()
             .transition(.opacity)
         }
     }
 
+    private func yesterdayNo(_ s: Session) -> some View {
+        Button(YesterdayPrompt.no) {
+            change { engine.skip(s) }
+            selected += 1
+        }
+        .buttonStyle(SecondaryButtonStyle(compact: true))
+        .accessibilityHint("Marks yesterday's session skipped. You can put it back from the Week tab.")
+    }
+
+    private func yesterdayYes(_ s: Session) -> some View {
+        Button(YesterdayPrompt.yes) {
+            change { engine.recordCompletion(of: s, minutes: s.minutes, markedByHand: true) }
+            answeredYes += 1
+        }
+        .buttonStyle(SecondaryButtonStyle(compact: true))
+        .accessibilityHint("Marks yesterday's session done at its planned \(s.minutes) minutes")
+    }
+
     // MARK: Rest day
 
-    /// Rest day (design spec section 5): a moon chip, the words "Rest day", one sentence, and where the next session is.
+    /// Rest day: no plate. The words "Rest day" and one sentence; the next session follows as a row.
     private var restHeader: some View {
-        VStack(alignment: .leading, spacing: BL.Space.s) {
-            Text(Self.dateFormat.string(from: Date()))
-                .font(BLFont.meta)
-                .foregroundStyle(BL.textSecondary)
-            Label("Rest", systemImage: "moon.zzz")
-                .blLabel()
-                .foregroundStyle(BL.textSecondary)
-            Text("Rest day")
-                .font(BLFont.sessionName)
-                .foregroundStyle(BL.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            Text("No session today. Your body gets stronger while it rests.")
-                .font(BLFont.purpose)
-                .foregroundStyle(BL.textPrimary)
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-            if let tally = weekTally {
-                Label(tally + ".", systemImage: "checkmark.circle")
-                    .font(BLFont.meta)
+        VStack(alignment: .leading, spacing: BL.Space.m) {
+            HStack(alignment: .top, spacing: BL.Space.m) {
+                Image(systemName: "moon.zzz.fill")
+                    .font(BLFont.headline)
                     .foregroundStyle(BL.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: restDisc, height: restDisc)
+                    .background(BL.controlFill, in: Circle())
+                    .accessibilityHidden(true)
+                Text("Rest day")
+                    .font(BLFont.title)
+                    .foregroundStyle(BL.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
             }
-            if let next = Demo.nextSession {
-                Button { path.append(next) } label: {
-                    HStack(spacing: BL.Space.s) {
-                        Image(systemName: next.sport.symbol()).foregroundStyle(next.sport.ink)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Next: \(Demo.dayName(of: next) ?? "this week")").blLabel().foregroundStyle(BL.textSecondary)
-                            Text(next.name).font(.body).foregroundStyle(BL.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(BL.textSecondary)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .card()
-                .accessibilityHint("Opens the session")
+            Text("No session today. Your body gets stronger while it rests.")
+                .font(BLFont.body)
+                .foregroundStyle(BL.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Where the next session is, so a rest day still points somewhere.
+    @ViewBuilder private var nextSection: some View {
+        if let next = Demo.nextSession {
+            VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+                SectionHeading("Next: \(Demo.dayName(of: next) ?? "this week")")
+                RowGroup(dividerInset: rowDividerInset, padded: false) { sessionRow(next) }
             }
         }
     }
@@ -218,61 +314,46 @@ struct TodayView: View {
     @ViewBuilder private var alsoToday: some View {
         let others = Array(todaySessions.dropFirst())
         if !others.isEmpty {
-            VStack(alignment: .leading, spacing: BL.Space.s) {
-                SectionLabel(text: "Also today")
-                ForEach(others) { other in
-                    Button { path.append(other) } label: {
-                        HStack(spacing: BL.Space.s) {
-                            Image(systemName: other.sport.symbol()).foregroundStyle(other.sport.ink)
-                            Text(other.name).font(.body).foregroundStyle(BL.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: 0)
-                            Text("\(other.minutes) min").blLabel().foregroundStyle(BL.textSecondary)
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .card()
+            VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+                SectionHeading("Also today")
+                RowGroup(dividerInset: rowDividerInset, padded: false) {
+                    ForEach(others) { other in sessionRow(other) }
                 }
             }
         }
     }
 
-    // MARK: Header
+    /// Dividers start at the text, past the sport disc.
+    private var rowDividerInset: CGFloat { BL.Space.rowH + 28 + BL.Space.m }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: BL.Space.s) {
-            Text(Self.dateFormat.string(from: Date()))
-                .font(BLFont.meta)
-                .foregroundStyle(BL.textSecondary)
-            HStack(alignment: .center, spacing: BL.Space.s) {
-                SportChip(sport: session.sport, second: session.brickSecond)
+    /// A session as a row that opens it: sport, name, how long, its small chart and how far along it is.
+    private func sessionRow(_ s: Session) -> some View {
+        Button { open(s) } label: {
+            HStack(spacing: BL.Space.m) {
+                SportDisc(sport: s.sport, second: s.brickSecond, size: 28)
+                VStack(alignment: .leading, spacing: BL.Space.xs) {
+                    Text(s.name).font(BLFont.headline).foregroundStyle(BL.textPrimary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("\(s.minutes) min").font(BLFont.secondary).foregroundStyle(BL.textSecondary)
+                        .accessibilityLabel("\(s.minutes) minutes")
+                }
                 Spacer(minLength: BL.Space.s)
-                // Swims lead with distance below, so the time is said here: the first thing to know is how long it takes.
-                if session.showsDistance && !isDone {
-                    Label("about \(session.minutes) min", systemImage: "clock")
-                        .font(BLFont.meta)
-                        .foregroundStyle(BL.textSecondary)
-                        .accessibilityLabel("About \(session.minutes) minutes")
+                if !type.isAccessibilitySize {
+                    ProfileView(steps: s.steps, mode: .state(s.state), height: 28, compact: true)
+                        .frame(width: rowChartWidth)
+                        .accessibilityHidden(true)
                 }
+                StateMark(state: s.state)
             }
-            Text(session.name)
-                .font(BLFont.sessionName)
-                .foregroundStyle(BL.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            if let idea = session.idea {
-                CompactJargon(term: idea, label: session.ideaLabel, font: BLFont.meta, ink: BL.textSecondary, textHeight: 20)
-            }
-            Text(session.purpose)
-                .font(BLFont.purpose)
-                .foregroundStyle(BL.textPrimary)
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
+            .groupRow()
         }
+        .buttonStyle(CardPressStyle(radius: 0))
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens the session")
     }
 
-    // MARK: Hero card
+    // MARK: The plate
 
     /// The left readout: what the athlete did once the player ended, distance for a swim, else time.
     private var lead: (label: String, value: String, unit: String) {
@@ -293,112 +374,213 @@ struct TodayView: View {
     }
 
     private var heroLabel: String {
+        if let done = doneMinutes { return "\(session.name). Done. \(done) minutes." }
         var s = "\(session.name), \(lead.label) \(lead.value) \(spoken(lead.unit))"
+        if session.showsDistance { s += ", about \(session.minutes) minutes" }
         if let t = session.headlineTarget { s += ", \(session.targetLabel) \(t.value) \(spoken(t.unit))" }
         return s
     }
 
-    /// The reason line is a sibling of the card button, never nested in it, so VoiceOver reaches both
-    /// and a tap on the reason expands the rule instead of opening the session.
-    private var heroCard: some View {
-        VStack(alignment: .leading, spacing: BL.Space.m) {
-            Button { path.append(session) } label: {
-                VStack(alignment: .leading, spacing: BL.Space.m) {
-                    ProfileView(steps: session.steps, mode: isDone ? .state(.done) : (session.state == .skipped ? .state(.skipped) : .structure), height: profileHeight, showRepeats: true)
-                    if !isDone { ProfileLegend(steps: session.steps) }
-                    readouts
+    /// Today's session on the one dark plate: the name and its chart lead, a readout supports them. The reason
+    /// line and the readouts of a finished session are siblings of the plate's button, never nested in it, so
+    /// VoiceOver reaches each and a tap on a link explains it instead of opening the session.
+    private var plate: some View {
+        Plate {
+            VStack(alignment: .leading, spacing: BL.Space.m) {
+                Button { open(session, fromPlate: true) } label: {
+                    VStack(alignment: .leading, spacing: BL.Space.m) {
+                        HStack(alignment: .top, spacing: BL.Space.m) {
+                            SportDisc(sport: session.sport, second: session.brickSecond, size: 36)
+                            Text(session.name)
+                                .font(BLFont.title)
+                                .foregroundStyle(BL.onPlate)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Text(session.purpose)
+                            .font(BLFont.body)
+                            .foregroundStyle(BL.onPlate)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(type.isAccessibilitySize ? nil : 3)
+                            .fixedSize(horizontal: false, vertical: true)
+                        chart
+                        if !isDone { plannedReadouts }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(heroLabel)
-            .accessibilityHint("Opens the session")
-            if let r = session.reason {
-                Divider().overlay(BL.separator)
-                if let rule = session.reasonRule { ReasonLine(text: r, rule: rule) } else { ReasonLine(text: r) }
+                .buttonStyle(PlatePressStyle(pressed: $platePressed))
+                .accessibilityLabel(heroLabel)
+                .accessibilityHint("Opens the session")
+                .accessibilityAddTraits(.isHeader)
+                if let done = doneMinutes { doneReadouts(done) }
+                if let r = session.reason {
+                    Rectangle().fill(BL.plateRaised).frame(height: 1).accessibilityHidden(true)
+                    if let rule = session.reasonRule { ReasonLine(text: r, rule: rule) } else { ReasonLine(text: r) }
+                }
             }
         }
-        .card()
-        .signatureTick()
+        // The whole plate answers the finger, not only the part that is the button.
+        .opacity(platePressed ? 0.9 : 1)
+        .scaleEffect(platePressed && !reduceMotion ? 0.985 : 1)
+        .animation(platePressed ? motion.pressIn : motion.pressOut, value: platePressed)
+        .matchedTransitionSource(id: plateID, in: zoom)
     }
 
-    /// Both labels share one line and both values share one baseline: the labels sit in their own row,
-    /// the values in a second row aligned on the last text baseline.
-    private var readouts: some View {
-        Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 2) {
-            GridRow {
-                Text(lead.label).blLabel().foregroundStyle(BL.textSecondary)
-                if session.headlineTarget != nil {
-                    Text(session.targetLabel).blLabel().foregroundStyle(BL.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+    /// The session as a chart. A finished session draws solid over the structure, revealed from the left once;
+    /// under Reduce Motion it fades in instead.
+    private var chart: some View {
+        ProfileView(steps: session.steps, mode: session.state == .skipped ? .state(.skipped) : .structure,
+                    height: profileHeight, onBlack: true, showRepeats: true)
+            .accessibilityHidden(isDone)
+            .overlay {
+                if isDone {
+                    ProfileView(steps: session.steps, mode: .state(.done), height: profileHeight, onBlack: true, showRepeats: true)
+                        .background(BL.plate)
+                        .mask(alignment: .leading) {
+                            Rectangle().scaleEffect(x: inked || reduceMotion ? 1 : 0, anchor: .leading)
+                        }
+                        .opacity(inked || !reduceMotion ? 1 : 0)
                 }
             }
-            GridRow(alignment: .lastTextBaseline) {
-                HStack(alignment: .lastTextBaseline, spacing: 2) {
-                    Text(lead.value).font(BLFont.readoutValue).foregroundStyle(BL.textPrimary)
-                    Text(lead.unit).font(BLFont.unit).foregroundStyle(BL.textSecondary)
+    }
+
+    private typealias Figure = (label: String, value: String, unit: String)
+
+    /// The headline figure first (the target, or time or distance when there is none), then what the name does
+    /// not already say: a swim's distance, and the time when the name leaves it out.
+    private var figures: [Figure] {
+        let stated = session.name.contains("\(session.minutes) min")
+        let leadIsTime = lead.label == "duration"
+        var rest: [Figure] = []
+        if session.headlineTarget != nil, !(leadIsTime && stated) { rest.append(lead) }
+        if !leadIsTime && !stated { rest.append(("duration", "\(session.minutes)", "min")) }
+        let head: Figure = session.headlineTarget.map { (session.targetLabel, $0.value, $0.unit) } ?? lead
+        return [head] + rest
+    }
+
+    private func readout(_ f: Figure, large: Bool = false, trailing: Bool = false) -> Readout {
+        Readout(label: f.label, value: f.value, unit: f.unit,
+                valueFont: large ? BLFont.numeralL : BLFont.numeralM, alignment: trailing ? .trailing : .leading)
+    }
+
+    /// One row on a shared first baseline. It stacks when the row is too narrow or the text very large.
+    @ViewBuilder private var plannedReadouts: some View {
+        let all = figures
+        let rest = Array(all.dropFirst())
+        if rest.isEmpty {
+            readout(all[0], large: true)
+        } else if type.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: BL.Space.m) {
+                readout(all[0], large: true)
+                ForEach(rest, id: \.label) { readout($0) }
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: BL.Space.l) {
+                    readout(all[0], large: true)
+                    Spacer(minLength: 0)
+                    ForEach(rest, id: \.label) { readout($0, trailing: true) }
                 }
-                if let t = session.headlineTarget {
-                    HStack(alignment: .lastTextBaseline, spacing: 2) {
-                        Text(t.value).font(BLFont.largeValue).foregroundStyle(session.sport.ink)
-                        Text(t.unit).font(BLFont.unit).foregroundStyle(BL.textSecondary)
+                VStack(alignment: .leading, spacing: BL.Space.m) {
+                    readout(all[0], large: true)
+                    HStack(alignment: .firstTextBaseline, spacing: BL.Space.xl) {
+                        ForEach(rest, id: \.label) { readout($0) }
                     }
-                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A finished session: the minutes done lead, then what was planned and the training load.
+    @ViewBuilder private func doneReadouts(_ done: Int) -> some View {
+        let big = VStack(alignment: .leading, spacing: BL.Space.xs) {
+            HStack(alignment: .lastTextBaseline, spacing: BL.Space.xs) {
+                Text("\(done)")
+                    .font(BLFont.display(doneSize))
+                    .tracking(BLFont.displayTracking)
+                    .foregroundStyle(BL.onPlate)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text("min").font(BLFont.unit).foregroundStyle(BL.onPlateSecondary)
+            }
+            Text("done").font(BLFont.label).foregroundStyle(BL.onPlateSecondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Done. \(done) minutes.")
+        let planned = Readout(label: "planned", value: "\(session.minutes)", unit: "min")
+        let load = Readout(label: "Training load", value: "\(session.loadPoints)", unit: "points", term: .load, estimated: session.loadEstimated)
+        if type.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: BL.Space.m) { big; planned; load }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: BL.Space.l) {
+                    big
+                    Spacer(minLength: 0)
+                    planned
+                    load
+                }
+                VStack(alignment: .leading, spacing: BL.Space.m) {
+                    big
+                    ReadoutGrid(items: [planned, load])
+                }
+            }
+        }
     }
 
     // MARK: Actions
 
     @ViewBuilder private var actions: some View {
-        if let done = doneMinutes {
+        if isDone {
             VStack(alignment: .leading, spacing: BL.Space.m) {
-                Label("Done. \(done) min.", systemImage: "checkmark.circle.fill")
-                    .font(.headline)
-                    .foregroundStyle(BL.success)
-                    .accessibilityLabel("Done. \(done) minutes.")
-                ReadoutGrid(items: [
-                    Readout(label: "planned", value: "\(session.minutes)", unit: "min"),
-                    Readout(label: "done", value: "\(done)", unit: "min"),
-                    Readout(label: "Training load", value: "\(session.loadPoints)", unit: "points", term: .load, estimated: session.loadEstimated),
-                ])
-                .card()
                 if let note = resultNote {
                     Text(note)
-                        .font(.footnote)
-                        .foregroundStyle(BL.textSecondary)
+                        .font(BLFont.body)
+                        .foregroundStyle(BL.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let tally = weekTally {
                     Text(tally + (nextLine.map { ". \($0)" } ?? "."))
-                        .font(.footnote)
-                        .foregroundStyle(BL.textSecondary)
+                        .font(BLFont.body)
+                        .foregroundStyle(BL.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let card = shareData { ShareCardButton(data: card) }
                 if let upload = stravaUpload { StravaShareButton(upload: upload) }
             }
+            .padding(.top, BL.Space.xs)
             .transition(.opacity)
-            .sensoryFeedback(.success, trigger: result != nil) { _, now in now }
         } else if session.state == .skipped {
             VStack(alignment: .leading, spacing: BL.Space.m) {
                 Label("You skipped this one.", systemImage: "minus.circle")
-                    .font(.subheadline.weight(.medium))
+                    .font(BLFont.headline)
                     .foregroundStyle(BL.textPrimary)
-                Button("Put it back on the plan") { engine.unskip(session) }
-                    .buttonStyle(SecondaryButtonStyle())
+                Button("Put it back on the plan") {
+                    change { engine.unskip(session) }
+                    selected += 1
+                }
+                .buttonStyle(SecondaryButtonStyle())
             }
+            .padding(.top, BL.Space.xs)
+            .transition(.opacity)
         } else {
             VStack(alignment: .leading, spacing: BL.Space.m) {
-                if setup.canSendToWatch { watchActions } else { phoneActions }
+                // At the largest text sizes the way to start is pinned below; Mark done stays here with the notes.
+                SessionActions(session: session, playerSession: $playerSession, showsStart: !pinsActions) { markDone() }
                 if let note = discardedNote {
                     Text(note)
-                        .font(.footnote)
+                        .font(BLFont.caption)
+                        .foregroundStyle(BL.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !setup.canSendToWatch && !followHintDone {
+                    Text(FollowCard.short(for: setup.followDevice))
+                        .font(BLFont.caption)
                         .foregroundStyle(BL.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .transition(.opacity)
         }
     }
 
@@ -407,43 +589,6 @@ struct TodayView: View {
         guard let next = Demo.nextSession, next.engineID != session.engineID, next.state == .planned,
               let day = Demo.dayName(of: next), day != "today" else { return nil }
         return "Next: \(day), \(next.name)."
-    }
-
-    /// Apple Watch: sending the session to the wrist is the main action, the phone is the alternative.
-    /// The confirmation comes from the watch's schedule, never from the tap alone.
-    private var watchActions: some View {
-        let key = session.engineID ?? session.name
-        let idle = WatchSender.shared.state(for: key) == .idle
-        return VStack(spacing: BL.Space.m) {
-            WatchSendControl(key: key, title: "Send to watch", scheduledFor: session.scheduledDate ?? Demo.today) {
-                engine.workoutPlans(for: session)
-            }
-            if idle {
-                Button { playerSession = session } label: {
-                    Label("Start on phone", systemImage: "iphone")
-                }
-                .buttonStyle(SecondaryButtonStyle())
-            } else {
-                Button { playerSession = session } label: {
-                    Label("Start on phone", systemImage: "iphone")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-            }
-        }
-    }
-
-    /// WHOOP, Garmin, another device or phone only: there is no watch to send to, so the phone guides the session.
-    private var phoneActions: some View {
-        VStack(alignment: .leading, spacing: BL.Space.m) {
-            Button { playerSession = session } label: {
-                Label("Start on phone", systemImage: "iphone")
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            Text(FollowCard.short(for: setup.followDevice))
-                .font(.footnote)
-                .foregroundStyle(BL.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 
     // MARK: Share
@@ -470,60 +615,62 @@ struct TodayView: View {
             start: start, elapsedSeconds: Int(r.seconds.rounded()))
     }
 
+    // MARK: Week
+
+    /// The strip, the tally and any news about the plan read as one unit.
+    private var weekSection: some View {
+        VStack(alignment: .leading, spacing: BL.Space.m) {
+            VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+                SectionHeading("This week", trailing: Demo.weekLabel)
+                WeekStrip(days: days) { day in
+                    if let s = day.sessions.first { open(s) }
+                }
+            }
+            // A finished day already says the tally under its plate.
+            if let tally = weekTally, isRestDay || !isDone {
+                Text(tally + ".")
+                    .font(BLFont.secondary)
+                    .foregroundStyle(BL.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            // The note shows only when it carries news: a problem with the plan, or a session a rule changed.
+            if Demo.planProblem != nil || changesThisWeek > 0 {
+                Text(engineNote)
+                    .font(BLFont.caption)
+                    .foregroundStyle(BL.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            easeControl
+        }
+    }
+
     // MARK: Ease the week
 
-    private var hasSessionsLeft: Bool { days.contains { $0.sessions.contains { $0.state == .planned } } }
-
+    /// Making the week easier now starts from the Week tab and from a session's menu. What stays here is the
+    /// line that says it happened, and the way back.
     @ViewBuilder private var easeControl: some View {
         if engine.model.weekEased {
             VStack(alignment: .leading, spacing: BL.Space.s) {
                 Label("You made the rest of this week easier.", systemImage: "leaf")
-                    .font(.subheadline.weight(.medium)).foregroundStyle(BL.textPrimary)
-                Button("Undo, go back to the plan") { engine.undoEaseCurrentWeek() }
-                    .font(.subheadline).foregroundStyle(BL.accent).frame(minHeight: 44)
-            }
-        } else if hasSessionsLeft {
-            Button { confirmEase = true } label: { Label("This week feels too hard", systemImage: "leaf") }
-                .buttonStyle(SecondaryButtonStyle())
-                .accessibilityHint("Makes the sessions you have not done yet this week easier")
-        }
-    }
-
-    // MARK: Readiness
-
-    /// One plain line about last night. Hidden when no connected device can supply sleep or heart data.
-    @ViewBuilder private var readinessSection: some View {
-        let m = engine.model
-        if let line = ReadinessPlainCopy.line(assessment: m.readiness, event: m.readinessEvent, kept: m.readinessKept,
-                                              hasSources: setup.data.hasRecoverySource) {
-            ReadinessLineView(model: line) {
-                ReadinessCoordinator.shared.keepPlannedSession(on: Demo.today)
-            }
-        }
-    }
-
-    // MARK: Week
-
-    /// The strip and the engine note read as one unit, so the note follows the strip at a short gap.
-    private var weekSection: some View {
-        VStack(alignment: .leading, spacing: BL.Space.m) {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionLabel(text: "This week", trailing: Demo.weekLabel)
-                WeekStrip(days: days) { day in
-                    if let s = day.sessions.first { path.append(s) }
+                    .font(BLFont.headline)
+                    .foregroundStyle(BL.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Undo, go back to the plan") {
+                    change { engine.undoEaseCurrentWeek() }
+                    selected += 1
                 }
+                .buttonStyle(LinkButtonStyle())
             }
-            Text(engineNote)
-                .font(.footnote)
-                .foregroundStyle(BL.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            easeControl
+            .transition(.opacity)
         }
-        .confirmationDialog("Make the rest of this week easier?", isPresented: $confirmEase, titleVisibility: .visible) {
-            Button("Make it easier") { engine.easeCurrentWeek() }
-            Button("Keep the plan", role: .cancel) {}
-        } message: {
-            Text(EaseWeek.confirmMessage)
-        }
+    }
+}
+
+/// Reports the press of the plate's button, so the whole plate can answer it.
+private struct PlatePressStyle: ButtonStyle {
+    @Binding var pressed: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onChange(of: configuration.isPressed) { _, now in pressed = now }
     }
 }
