@@ -630,12 +630,6 @@ struct WeekStrip: View {
     }
 }
 
-/// The marks of the week strip explain themselves since the redesign (a rest day is simply empty), so the key draws nothing.
-@available(*, deprecated, message: "The week strip needs no key")
-struct WeekStripKey: View {
-    var body: some View { EmptyView() }
-}
-
 private let weekdayFormatter: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEE"; return f }()
 private let dayNumberFormatter: DateFormatter = { let f = DateFormatter(); f.dateFormat = "d"; return f }()
 private let weekdayLongFormatter: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEEE d"; return f }()
@@ -906,38 +900,6 @@ struct PhaseSheet: View {
     }
 }
 
-/// The season card from before the redesign, now a plate: the phase, where you are in it, the days to the race
-/// and the season band. The Week screen draws it until it has its own slim plate.
-@available(*, deprecated, message: "Compose a Plate with SeasonBand")
-struct ArcBar: View {
-    var body: some View {
-        let position = SeasonPosition.current
-        Plate {
-            VStack(alignment: .leading, spacing: BL.Space.l) {
-                HStack(alignment: .top, spacing: BL.Space.m) {
-                    VStack(alignment: .leading, spacing: BL.Space.xs) {
-                        JargonText(term: position.phase.glossaryTerm, font: BLFont.headline, ink: BL.onPlate)
-                        Text(SeasonPosition.subtitle).font(BLFont.secondary).foregroundStyle(BL.onPlateSecondary)
-                        if let note = SeasonPosition.note {
-                            JargonText(term: note.term, label: note.label, font: BLFont.secondary, ink: BL.onPlateSecondary)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    if Demo.hasRace {
-                        VStack(alignment: .trailing, spacing: 0) {
-                            Text("\(Demo.daysToRace)").font(BLFont.numeralM).foregroundStyle(BL.onPlate)
-                            Text(Demo.daysToRace == 1 ? "day to race" : "days to race").font(BLFont.label).foregroundStyle(BL.onPlateSecondary)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel("\(Demo.daysToRace) \(Demo.daysToRace == 1 ? "day" : "days") to race")
-                    }
-                }
-                SeasonBand()
-            }
-        }
-    }
-}
-
 // MARK: Step row
 
 struct StepRow: View {
@@ -1116,42 +1078,4 @@ struct FollowCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("How you will follow this. \(Self.copy(for: tracker))")
     }
-}
-
-// MARK: Names from before the redesign
-
-/// The old section kicker. It now draws a `SectionHeading`.
-@available(*, deprecated, renamed: "SectionHeading")
-struct SectionLabel: View {
-    var text: String
-    var trailing: String? = nil
-    var body: some View { SectionHeading(text: text, trailing: trailing) }
-}
-
-/// The old sport chip. It now draws a `SportDisc` with the sport word beside it.
-@available(*, deprecated, message: "Use SportDisc")
-struct SportChip: View {
-    var sport: Sport
-    var second: Sport? = nil
-    @Environment(\.onPlate) private var onPlate
-    private var word: String { second.map { "\(sport.word) then \($0.word.lowercased())" } ?? sport.word }
-    var body: some View {
-        HStack(spacing: BL.Space.s) {
-            SportDisc(sport: sport, second: second)
-            Text(word).font(BLFont.secondary).foregroundStyle(onPlate ? BL.onPlateSecondary : BL.textSecondary)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(word)
-    }
-}
-
-/// The old trimmed glossary link. `JargonText` now sits at the height of its own text, so this only forwards to it.
-@available(*, deprecated, renamed: "JargonText")
-struct CompactJargon: View {
-    var term: Term
-    var label: String? = nil
-    var font: Font = BLFont.label
-    var ink: Color = BL.textSecondary
-    var textHeight: CGFloat = 18
-    var body: some View { JargonText(term: term, label: label, font: font, ink: ink) }
 }

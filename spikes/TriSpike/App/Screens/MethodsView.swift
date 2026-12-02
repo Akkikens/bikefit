@@ -1,156 +1,307 @@
 import SwiftUI
 import UIKit
 
+// MARK: Pieces for the settings-shaped screens (You, Connections)
+
+/// A section head inside a real `List`: the same sentence case heading the scroll screens use, sitting on the
+/// canvas at the group's edge. `lead` is reading text that belongs to the section and stays out of the box.
+struct ListHeading: View {
+    var text: String
+    var lead: String? = nil
+    /// A word to explain, as a link under the lead.
+    var term: Term? = nil
+    var termLabel: String? = nil
+
+    init(_ text: String, lead: String? = nil, term: Term? = nil, termLabel: String? = nil) {
+        self.text = text; self.lead = lead; self.term = term; self.termLabel = termLabel
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+            Text(text).font(BLFont.heading).foregroundStyle(BL.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if let lead {
+                Text(lead).font(BLFont.body).foregroundStyle(BL.textPrimary)
+            }
+            if let term {
+                JargonText(term: term, label: termLabel, font: BLFont.body)
+                    .padding(.top, BL.Space.xs)
+            }
+        }
+        .textCase(nil)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, lead == nil ? 0 : BL.Space.m)
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: BL.Space.headingGap, trailing: 0))
+    }
+}
+
+/// A note under a list section, on the canvas.
+struct ListFooter: View {
+    var text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).font(BLFont.caption).foregroundStyle(BL.textSecondary)
+            .textCase(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .listRowInsets(EdgeInsets(top: BL.Space.s, leading: 0, bottom: 0, trailing: 0))
+    }
+}
+
+/// One row of a settings list: a leading glyph, a title with an optional value beside it, optional lines under
+/// it, and a mark that says what a tap does. The value drops under the title when the two do not fit on a line.
+struct SettingRow: View {
+    enum Mark { case chevron, leavesApp, none }
+
+    var symbol: String? = nil
+    var title: String
+    var value: String? = nil
+    var details: [String] = []
+    var mark: Mark = .chevron
+    var ink: Color = BL.textPrimary
+    @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 20
+    @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = 28
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        HStack(spacing: BL.Space.m) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: glyphSize, weight: .semibold))
+                    .foregroundStyle(ink)
+                    .frame(width: glyphWidth)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                if type.isAccessibilitySize {
+                    titleText
+                    valueText
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: BL.Space.m) {
+                            titleText.layoutPriority(1)
+                            Spacer(minLength: 0)
+                            valueText.lineLimit(1)
+                        }
+                        VStack(alignment: .leading, spacing: 2) { titleText; valueText }
+                    }
+                }
+                ForEach(details, id: \.self) { line in
+                    Text(line).font(BLFont.caption).foregroundStyle(BL.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            switch mark {
+            case .chevron: RowChevron()
+            case .leavesApp:
+                Image(systemName: "arrow.up.right").font(BLFont.caption.weight(.semibold))
+                    .foregroundStyle(BL.textSecondary).accessibilityHidden(true)
+            case .none: EmptyView()
+            }
+        }
+        .frame(minHeight: 28)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var titleText: some View {
+        Text(title).font(BLFont.body).foregroundStyle(ink)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var valueText: some View {
+        if let value {
+            Text(value).font(BLFont.secondary).foregroundStyle(BL.textSecondary)
+                .multilineTextAlignment(.leading)
+        }
+    }
+}
+
+extension View {
+    /// A real inset grouped list on the canvas, with the app's gutter.
+    func settingsList() -> some View {
+        self
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(BL.background.ignoresSafeArea())
+            .contentMargins(.horizontal, BL.Space.gutter, for: .scrollContent)
+            .listSectionSpacing(BL.Space.sectionGap)
+    }
+
+    /// A row on the group surface with the app's divider colour.
+    func settingsRow() -> some View {
+        self
+            .listRowBackground(BL.surface)
+            .listRowSeparatorTint(BL.separator)
+    }
+
+    /// A row that is not on the group surface: a tile strip or a full-width button.
+    func bareRow() -> some View {
+        self
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+    }
+}
+
+extension SetupSection: Identifiable {
+    var id: Self { self }
+}
+
+// MARK: You
+
+/// The fourth tab: your plan's answers, the look, connections, the reading pages, privacy, and the two ways to
+/// start over. A settings-shaped screen, so it is a real inset grouped list.
 struct MethodsView: View {
     @Binding var playerSession: Session?
     @Binding var playerSmoke: Bool
     @ObservedObject private var setup = UserSetup.shared
     @State private var confirmRedo = false
-    @State private var editSetup = false
-    /// Set by -screenConnections: opens the Connections screen on appear.
-    @State private var showConnections = LaunchArgs.hasFlag("-screenConnections")
+    @State private var confirmDelete = false
+    @State private var editAll = false
+    @State private var editing: SetupSection?
+    /// Counts confirmed destructive actions, so the warning tap lands with the confirmation.
+    @State private var confirmed = 0
+    /// Where the list has pushed to. Set by -screenConnections so that screen opens on appear.
+    @State private var place: Place? = LaunchArgs.hasFlag("-screenConnections") ? .connections : nil
+
+    private let policyURL = PrivacyLinks.url("TSPrivacyPolicyURL")
+    private let supportURL = PrivacyLinks.url("TSSupportURL")
+
+    /// Rows the list can be asked to bring on screen.
+    private enum Anchor: Hashable { case appearance, learn, end }
+
+    enum Place: Hashable {
+        case connections, glossary, privacy, lab
+        case reading(MethodsPage.Topic)
+    }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: BL.Space.m) {
-                    Text("Learn and setup")
-                        .font(.largeTitle.weight(.bold))
-                        .accessibilityAddTraits(.isHeader)
-                    VStack(alignment: .leading, spacing: BL.Space.sectionGap) {
-                        setupCard
-                        AppearanceCard()
-                        connectionsLink
-                        glossaryLink
-                        PrivacyAndDataSection()
-                        section("How your effort ranges are set") {
-                            introRow
-                            rule
-                            swimRow
-                            rule
-                            bikeRow
-                            rule
-                            runRow
-                        }
-                        section("How the plan adapts") {
-                            loadRow
-                            rule
-                            fitnessFormRow
-                            rule
-                            methodRow("Changes to your plan", "The plan changes by eight written rules. Every change shows a reason line, and you can expand it to read the rule.")
-                        }
-                        section("How your weeks are laid out") {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Your plan moves through stages")
-                                    .font(.headline).foregroundStyle(BL.textPrimary)
-                                Text("Most of the time you train steadily. A lighter week and a short test week are added along the way. Tap a word to read more.")
-                                    .font(.subheadline).foregroundStyle(BL.textSecondary)
-                            }
-                            .padding(.vertical, 12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityElement(children: .combine)
-                            ForEach(phaseTerms) { term in
-                                rule
-                                termRow(term)
-                            }
-                        }
-                        #if DEBUG
-                        VStack(alignment: .leading, spacing: 8) {
-                            SectionLabel(text: "Developer")
-                            NavigationLink {
-                                LabView(playerSession: $playerSession, playerSmoke: $playerSmoke)
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "testtube.2").foregroundStyle(BL.textSecondary).frame(width: 24)
-                                    Text("Lab").font(.headline).foregroundStyle(BL.textPrimary)
-                                    Spacer()
-                                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(BL.textSecondary)
-                                }
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .card()
-                            Text("Developer diagnostics. Nothing here affects your plan.")
-                                .font(.footnote)
-                                .foregroundStyle(BL.textSecondary)
-                        }
-                        #endif
+            ScrollViewReader { proxy in
+            List {
+                planSection
+                Section {
+                    AppearanceCard(showsHeading: false).bareRow().id(Anchor.appearance)
+                } header: {
+                    ListHeading("Appearance")
+                }
+                Section {
+                    go(.connections) {
+                        SettingRow(symbol: "link", title: "Connections",
+                                   details: ["Your devices, what each is used for, and how to change them."])
                     }
                 }
-                .padding(.horizontal, BL.Space.gutter)
-                .padding(.top, BL.Space.s)
-                .padding(.bottom, BL.Space.l)
+                Section {
+                    go(.glossary) {
+                        SettingRow(symbol: "text.book.closed", title: "Glossary", details: ["Plain meanings for every training word in the app."])
+                    }
+                    ForEach(MethodsPage.Topic.allCases) { topic in
+                        go(.reading(topic)) { SettingRow(symbol: topic.symbol, title: topic.title) }
+                    }
+                } header: {
+                    ListHeading("Learn").id(Anchor.learn)
+                }
+                Section {
+                    go(.privacy) {
+                        SettingRow(symbol: "hand.raised", title: "Privacy policy",
+                                   details: ["What stays on your phone, and what does not."])
+                    }
+                    if let supportURL {
+                        Link(destination: supportURL) {
+                            SettingRow(symbol: "questionmark.circle", title: "Support",
+                                       details: ["Help and how to get in touch."], mark: .leavesApp)
+                        }
+                        .settingsRow()
+                    }
+                } header: {
+                    ListHeading("Privacy and support")
+                }
+                #if DEBUG
+                Section {
+                    go(.lab) { SettingRow(symbol: "testtube.2", title: "Lab") }
+                } header: {
+                    ListHeading("Developer")
+                } footer: {
+                    ListFooter("Developer diagnostics. Nothing here affects your plan.")
+                }
+                #endif
+                startOverSection
             }
-            .remembersScroll("learn")
-            .background(BL.background.ignoresSafeArea())
+            .settingsList()
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+                ScrollMemory.shared.note("learn", offset: y)
+            }
+            .onAppear {
+                // A new look rebuilds the shell: the list comes back with the looks still on screen.
+                if let y = ScrollMemory.shared.take("learn"), y > 0 {
+                    proxy.scrollTo(Anchor.appearance, anchor: .center)
+                } else if let y = ShotScroll.requested {
+                    proxy.scrollTo(y < 800 ? Anchor.learn : Anchor.end, anchor: y < 800 ? .top : .bottom)
+                }
+            }
+            }
             .bottomEdgeSolid()
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: $showConnections) { ConnectionsView() }
+            .navigationTitle("You")
+            .toolbarTitleDisplayMode(.large)
+            .navigationDestination(item: $place) { place in
+                switch place {
+                case .connections: ConnectionsView()
+                case .glossary: GlossaryList()
+                case .privacy: PrivacyPolicyView(webURL: policyURL)
+                case .reading(let topic): MethodsPage(topic: topic)
+                case .lab:
+                    #if DEBUG
+                    LabView(playerSession: $playerSession, playerSmoke: $playerSmoke)
+                    #else
+                    EmptyView()
+                    #endif
+                }
+            }
+            .sheet(item: $editing) { EditSetupSheet(section: $0) }
+            .fullScreenCover(isPresented: $editAll) { EditSetupCover() }
+            .sensoryFeedback(.warning, trigger: confirmed)
         }
     }
 
-    // MARK: Your setup
+    /// A row that pushes a screen.
+    private func go<Label: View>(_ to: Place, @ViewBuilder label: () -> Label) -> some View {
+        Button { place = to } label: { label() }
+            .settingsRow()
+    }
 
-    private var phaseTerms: [Term] { [.base, .build, .peak, .taper, .recoveryWeek, .testWeek] }
+    // MARK: Your plan
 
-    private var setupCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(text: "Your setup")
-            VStack(spacing: 0) {
-                setupRow(symbol: "flag.checkered", label: "Race", value: raceValue, details: raceDetails)
-                rule
-                setupRow(symbol: "clock", label: "Training time", value: hoursValue, details: [daysDetail])
-                rule
-                setupRow(symbol: setup.data.followDevice.symbol, label: "Your devices", value: setup.data.orderedDevices.map(\.title).joined(separator: ", "),
-                         details: [setup.canSendToWatch ? "Sessions can go to your watch." : "You follow sessions on your phone."])
-                Button { editSetup = true } label: {
-                    Label("Change your answers", systemImage: "slider.horizontal.3")
-                }
-                .buttonStyle(SecondaryButtonStyle())
-                .padding(.top, 12)
-                .accessibilityHint("Change your race, time or devices. Your completed sessions are kept.")
-                Button { confirmRedo = true } label: {
-                    Label("Redo setup", systemImage: "arrow.counterclockwise")
-                        .font(.subheadline)
-                        .foregroundStyle(BL.destructive)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 4)
-                .accessibilityHint("Clears your answers and your completed sessions, and starts setup again")
+    private var planSection: some View {
+        Section {
+            edit(.race, SettingRow(symbol: "flag.checkered", title: "Race", value: raceValue, details: raceDetails))
+            edit(.week, SettingRow(symbol: "clock", title: "Training time", value: hoursValue, details: [daysDetail]))
+            edit(.devices, SettingRow(
+                symbol: setup.data.followDevice.symbol, title: "Devices",
+                value: setup.data.orderedDevices.map(\.title).joined(separator: ", "),
+                details: [setup.canSendToWatch ? "Sessions can go to your watch." : "You follow sessions on your phone."]))
+            edit(.numbers, SettingRow(symbol: "speedometer", title: "Effort numbers",
+                                      value: setup.data.useEstimates ? "Estimated" : "Your numbers"))
+            Button { editAll = true } label: {
+                SettingRow(symbol: "slider.horizontal.3", title: "Change all answers")
             }
-            .card()
-        }
-        .fullScreenCover(isPresented: $editSetup) { EditSetupCover() }
-        .confirmationDialog("Redo your setup?", isPresented: $confirmRedo, titleVisibility: .visible) {
-            Button("Start setup again", role: .destructive) {
-                setup.reset(); ReadinessCoordinator.shared.reset(); EngineAdapter.shared.clearCompletions()
-                // The old plan's workouts come off the watch, so the new plan does not sit beside them.
-                Task { await WatchSender.shared.removeEverythingFromWatch() }
-            }
-            Button("Keep my setup", role: .cancel) {}
-        } message: {
-            Text("This clears your answers and your completed sessions, and walks you through setup again.")
+            .settingsRow()
+            .accessibilityHint("Change your race, time or devices. Your completed sessions are kept.")
+        } header: {
+            ListHeading("Your plan")
+        } footer: {
+            ListFooter("Change your race, time or devices. Your completed sessions are kept.")
         }
     }
 
-    private func setupRow(symbol: String, label: String, value: String, details: [String]) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(BL.textSecondary).frame(width: 24)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(.subheadline).foregroundStyle(BL.textSecondary)
-                Text(value).font(.headline).foregroundStyle(BL.textPrimary)
-                ForEach(details, id: \.self) { line in
-                    Text(line).font(.subheadline).foregroundStyle(BL.textSecondary)
-                }
-            }
-        }
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+    private func edit(_ section: SetupSection, _ row: SettingRow) -> some View {
+        Button { editing = section } label: { row }
+            .settingsRow()
+            .accessibilityHint("Opens this answer to change it")
     }
 
     private var distanceTitle: String {
@@ -194,171 +345,197 @@ struct MethodsView: View {
         return "\(n) training \(n == 1 ? "day" : "days") a week"
     }
 
-    // MARK: Glossary
+    // MARK: Starting over
 
-    private var connectionsLink: some View {
-        NavigationLink {
-            ConnectionsView()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "link").foregroundStyle(BL.textSecondary).frame(width: 24)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Connections").font(.headline).foregroundStyle(BL.textPrimary)
-                    Text("Your devices, what each is used for, and how to change them.")
-                        .font(.subheadline).foregroundStyle(BL.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(BL.textSecondary)
-                    .accessibilityHidden(true)
+    private var startOverSection: some View {
+        Section {
+            Button(role: .destructive) { confirmRedo = true } label: {
+                SettingRow(symbol: "arrow.counterclockwise", title: "Redo setup", mark: .none, ink: BL.destructive)
             }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            .settingsRow()
+            .accessibilityHint("Clears your answers and your completed sessions, and starts setup again")
+            .confirmationDialog("Redo your setup?", isPresented: $confirmRedo, titleVisibility: .visible) {
+                Button("Start setup again", role: .destructive) {
+                    confirmed += 1
+                    setup.reset(); ReadinessCoordinator.shared.reset(); EngineAdapter.shared.clearCompletions()
+                    // The old plan's workouts come off the watch, so the new plan does not sit beside them.
+                    Task { await WatchSender.shared.removeEverythingFromWatch() }
+                }
+                Button("Keep my setup", role: .cancel) {}
+            } message: {
+                Text("This clears your answers and your completed sessions, and walks you through setup again.")
+            }
+            Button(role: .destructive) { confirmDelete = true } label: {
+                SettingRow(symbol: "trash", title: "Delete everything", mark: .none, ink: BL.destructive)
+            }
+            .settingsRow()
+            .id(Anchor.end)
+            .accessibilityHint("Erases your plan, setup and history from this phone")
+            .confirmationDialog("Delete everything?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete everything", role: .destructive) {
+                    confirmed += 1
+                    DataEraser.eraseAll()
+                }
+                Button("Keep my data", role: .cancel) {}
+            } message: {
+                Text("This erases your setup, plan, completed sessions and settings from this phone, then takes you back to the start. It cannot be undone. Workouts in the Health app are not touched.")
+            }
+        } footer: {
+            ListFooter("Redo setup clears your answers and your completed sessions, and starts setup again. Delete everything erases your plan, setup and history from this phone.")
+
         }
-        .buttonStyle(.plain)
-        .card()
+    }
+}
+
+// MARK: Reading pages
+
+/// One reading page under Learn: headings and reading text on the canvas, no boxes. Words with an explanation
+/// are underlined and open the glossary.
+struct MethodsPage: View {
+    enum Topic: String, CaseIterable, Identifiable {
+        case effort, adapts, weeks
+        var id: String { rawValue }
+        var symbol: String {
+            switch self {
+            case .effort: "gauge.with.needle"
+            case .adapts: "arrow.triangle.branch"
+            case .weeks: "calendar"
+            }
+        }
+        var title: String {
+            switch self {
+            case .effort: "How your effort ranges are set"
+            case .adapts: "How the plan adapts"
+            case .weeks: "How your weeks are laid out"
+            }
+        }
     }
 
-    private var glossaryLink: some View {
-        NavigationLink {
-            GlossaryList()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "text.book.closed").foregroundStyle(BL.textSecondary).frame(width: 24)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Glossary").font(.headline).foregroundStyle(BL.textPrimary)
-                    Text("Plain meanings for every training word in the app.")
-                        .font(.subheadline).foregroundStyle(BL.textSecondary)
+    var topic: Topic
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: BL.Space.sectionGap) {
+                switch topic {
+                case .effort: effort
+                case .adapts: adapts
+                case .weeks: weeks
                 }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(BL.textSecondary)
-                    .accessibilityHidden(true)
             }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            .padding(.horizontal, BL.Space.gutter)
+            .padding(.top, BL.Space.l)
+            .padding(.bottom, BL.Space.xl)
+            .frame(maxWidth: BL.Space.readingWidth, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
-        .card()
+        .shotScroll()
+        .background(BL.background.ignoresSafeArea())
+        .navigationTitle(topic.title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     // MARK: Effort ranges
 
-    private var introRow: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            JargonText(term: .zone, label: "Effort ranges, also called zones", font: .headline)
-            Text("Each sport gets an easy range, a steady range and a hard range. They come from one short hard test per sport. Until you test, the app starts you on a guess and labels it as one.")
-                .font(.subheadline).foregroundStyle(BL.textSecondary)
+    @ViewBuilder private var effort: some View {
+        block {
+            termHeading(.zone, "Effort ranges, also called zones")
+        } text: {
+            prose("Each sport gets an easy range, a steady range and a hard range. They come from one short hard test per sport. Until you test, the app starts you on a guess and labels it as one.")
         }
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        sportBlock(.swim, "Swim paces", term: .css, label: "Set from your CSS, critical swim speed",
+                   text: "Swim 400 m as fast as you can, rest 5 to 10 minutes, then swim 200 m as fast as you can. Your pace per 100 m is the gap between the two times, divided by\u{00A0}2. For example, 6:40 and 3:10 is a gap of 3:30, so your pace is 1:45 per 100 m.")
+        sportBlock(.bike, "Bike effort", term: .ftp, label: "Set from your FTP, functional threshold power",
+                   text: "Ride 20 minutes as hard as you can keep steady. Your FTP is 95 percent of your average power. For example, 215 w for 20 minutes gives an FTP of 204 w. No power meter? Ranges come from your heart rate in a 30 minute hard test instead.")
+        sportBlock(.run, "Run paces", term: .threshold, label: "Set from your threshold pace",
+                   text: "Run 30 minutes as hard as you can keep steady. Your average pace, for example 5:00 per km, is your threshold pace. Your average heart rate over the last 20 minutes sets your heart rate ranges.")
     }
 
-    private var swimRow: some View {
-        sportRow(.swim, "Swim paces") {
-            JargonText(term: .css, label: "Set from your CSS, critical swim speed", font: .subheadline.weight(.medium))
-            Text("Swim 400 m as fast as you can, rest 5 to 10 minutes, then swim 200 m as fast as you can. Your pace per 100 m is the gap between the two times, divided by\u{00A0}2. For example, 6:40 and 3:10 is a gap of 3:30, so your pace is 1:45 per 100 m.")
-                .font(.subheadline).foregroundStyle(BL.textSecondary)
-        }
-    }
-
-    private var bikeRow: some View {
-        sportRow(.bike, "Bike effort") {
-            JargonText(term: .ftp, label: "Set from your FTP, functional threshold power", font: .subheadline.weight(.medium))
-            Text("Ride 20 minutes as hard as you can keep steady. Your FTP is 95 percent of your average power. For example, 215 w for 20 minutes gives an FTP of 204 w. No power meter? Ranges come from your heart rate in a 30 minute hard test instead.")
-                .font(.subheadline).foregroundStyle(BL.textSecondary)
-        }
-    }
-
-    private var runRow: some View {
-        sportRow(.run, "Run paces") {
-            JargonText(term: .threshold, label: "Set from your threshold pace", font: .subheadline.weight(.medium))
-            Text("Run 30 minutes as hard as you can keep steady. Your average pace, for example 5:00 per km, is your threshold pace. Your average heart rate over the last 20 minutes sets your heart rate ranges.")
-                .font(.subheadline).foregroundStyle(BL.textSecondary)
-        }
-    }
-
-    /// A sport row carries the sport's symbol and color beside its word, like everywhere else in the app.
-    private func sportRow<Content: View>(_ sport: Sport, _ title: String, @ViewBuilder content: () -> Content) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: sport.symbol()).foregroundStyle(sport.ink).frame(width: 24)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.headline).foregroundStyle(BL.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                content()
+    /// A sport block carries the sport's disc beside its heading, like everywhere else in the app.
+    private func sportBlock(_ sport: Sport, _ title: String, term: Term, label: String, text: String) -> some View {
+        block {
+            HStack(spacing: BL.Space.m) {
+                SportDisc(sport: sport, size: 28)
+                SectionHeading(title)
             }
+        } text: {
+            JargonText(term: term, label: label, font: BLFont.bodyEmphasis)
+            prose(text)
         }
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Plan adapts
 
-    private var loadRow: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            JargonText(term: .load, label: "Load", font: .headline)
-            Text("One number for how much a session asks of your body. It comes from power when you have a power meter, and from time spent in each heart rate range when you do not. The heart rate version is less precise.")
-                .font(.subheadline).foregroundStyle(BL.textSecondary)
+    @ViewBuilder private var adapts: some View {
+        block {
+            SectionHeading("Changes to your plan")
+        } text: {
+            prose("The plan changes by eight written rules. Every change shows a reason line, and you can expand it to read the rule.")
         }
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var fitnessFormRow: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        block {
+            termHeading(.load, "Load")
+        } text: {
+            prose("One number for how much a session asks of your body. It comes from power when you have a power meter, and from time spent in each heart rate range when you do not. The heart rate version is less precise.")
+        }
+        block {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: BL.Space.xl) {
-                    JargonText(term: .fitness, label: "Fitness", font: .headline)
-                    JargonText(term: .form, label: "Form", font: .headline)
+                    termHeading(.fitness, "Fitness")
+                    termHeading(.form, "Form")
                 }
                 .fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .leading, spacing: 0) {
-                    JargonText(term: .fitness, label: "Fitness", font: .headline)
-                    JargonText(term: .form, label: "Form", font: .headline)
+                VStack(alignment: .leading, spacing: BL.Space.s) {
+                    termHeading(.fitness, "Fitness")
+                    termHeading(.form, "Form")
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text("Fitness is your average daily Load over the last 42 days, counting recent days more. It rises when you train steadily. Form is Fitness minus the same kind of average over just the last 7 days, using yesterday's numbers. Higher Form means you are fresher.")
-                .font(.subheadline).foregroundStyle(BL.textSecondary)
+        } text: {
+            prose("Fitness is your average daily Load over the last 42 days, counting recent days more. It rises when you train steadily. Form is Fitness minus the same kind of average over just the last 7 days, using yesterday's numbers. Higher Form means you are fresher.")
         }
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Weeks
 
-    private func termRow(_ term: Term) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            JargonText(term: term, font: .headline)
-            Text(term.short).font(.subheadline).foregroundStyle(BL.textSecondary)
+    private var phaseTerms: [Term] { [.base, .build, .peak, .taper, .recoveryWeek, .testWeek] }
+
+    @ViewBuilder private var weeks: some View {
+        block {
+            SectionHeading("Your plan moves through stages")
+        } text: {
+            prose("Most of the time you train steadily. A lighter week and a short test week are added along the way. Tap a word to read more.")
         }
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        RowGroup {
+            ForEach(phaseTerms) { term in
+                VStack(alignment: .leading, spacing: BL.Space.xs) {
+                    JargonText(term: term, font: BLFont.headline)
+                    Text(term.short).font(BLFont.secondary).foregroundStyle(BL.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 
     // MARK: Pieces
 
-    /// A label over one card; the rows inside are separated by hairlines.
-    private func section<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(text: title)
-            VStack(spacing: 0) { rows() }
-                .card()
+    /// A heading with its reading text 8 pt under it.
+    private func block<Heading: View, Body: View>(
+        @ViewBuilder heading: () -> Heading, @ViewBuilder text: () -> Body
+    ) -> some View {
+        VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+            heading()
+            text()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var rule: some View { Divider().overlay(BL.separator) }
+    private func termHeading(_ term: Term, _ label: String) -> some View {
+        JargonText(term: term, label: label, font: BLFont.heading)
+            .accessibilityAddTraits(.isHeader)
+    }
 
-    private func methodRow(_ title: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.headline).foregroundStyle(BL.textPrimary)
-            Text(text).font(.subheadline).foregroundStyle(BL.textSecondary)
-        }
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+    private func prose(_ text: String) -> some View {
+        Text(text).font(BLFont.body).foregroundStyle(BL.textPrimary)
+            .lineSpacing(3)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -400,7 +577,7 @@ struct LabView: View {
         List {
             Section {
                 Text("Developer diagnostics. Nothing here affects your plan.")
-                    .font(.subheadline)
+                    .font(BLFont.secondary)
                     .foregroundStyle(BL.textSecondary)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -545,7 +722,7 @@ struct LabView: View {
             Spacer()
             if let trailing { Text(trailing).monospacedDigit() }
         }
-        .font(.subheadline.weight(.semibold))
+        .font(BLFont.label)
         .foregroundStyle(BL.textSecondary)
         .textCase(nil)
     }
@@ -553,7 +730,7 @@ struct LabView: View {
     private func resultRow(_ e: SpikeEntry) -> some View {
         let isOpen = expanded == e.id
         return Button {
-            withAnimation(Motion(reduce: reduceMotion).animation(.easeOut(duration: 0.2))) {
+            withAnimation(Motion(reduce: reduceMotion).quick) {
                 expanded = isOpen ? nil : e.id
             }
         } label: {

@@ -308,19 +308,12 @@ enum BL {
         static let group: CGFloat = 16
         /// The plate.
         static var hero: CGFloat { Theme.active.shape.plate + 6 }
-        @available(*, deprecated, message: "Use Radius.group")
-        static var largeCard: CGFloat { group }
         static var chip: CGFloat { Theme.active.shape.chip }
         static var button: CGFloat { Theme.active.shape.button }
-        @available(*, deprecated, message: "Buttons are Capsule()")
-        static var primaryButton: CGFloat { 26 }
         static var sheet: CGFloat { Theme.active.shape.sheet }
         static var block: CGFloat { Theme.active.shape.block }
         static var plate: CGFloat { Theme.active.shape.plate }
     }
-
-    @available(*, deprecated, message: "Use SportDisc")
-    static var chipShape: AnyShape { AnyShape(Capsule()) }
 
     /// Edge width under Increase Contrast.
     static func edgeWidth(_ contrast: ColorSchemeContrast) -> CGFloat {
@@ -443,22 +436,6 @@ enum BLFont {
     static let weekdayTracking: CGFloat = 0.4
     /// Lab screen only.
     static var labMono: Font { Font.footnote.monospaced() }
-
-    // Names from before the redesign. Each renders the new role until its screen moves over.
-    @available(*, deprecated, renamed: "title") static var sessionName: Font { title }
-    @available(*, deprecated, renamed: "body") static var purpose: Font { body }
-    @available(*, deprecated, renamed: "numeralL") static var largeValue: Font { numeralL }
-    @available(*, deprecated, renamed: "numeralM") static var readoutValue: Font { numeralM }
-    @available(*, deprecated, renamed: "secondary") static var meta: Font { secondary }
-    @available(*, deprecated, renamed: "numeralM") static var arcCountdown: Font { numeralM }
-    @available(*, deprecated, renamed: "display(_:)") static func hero(_ size: CGFloat) -> Font { display(size) }
-    @available(*, deprecated, message: "Labels are sentence case") static var labelUppercase: Bool { false }
-    @available(*, deprecated, message: "Labels carry no tracking") static var labelTracking: CGFloat { 0 }
-}
-
-/// Label look from before the redesign. Now the plain label role: sentence case, no tracking.
-struct BLLabelStyle: ViewModifier {
-    func body(content: Content) -> some View { content.font(BLFont.label) }
 }
 
 /// Weekday abbreviations: the weekday role with its uppercase and tracking.
@@ -532,16 +509,8 @@ extension View {
     /// Group surface: objects get one, prose does not. Never inside another group or a plate.
     func group(padded: Bool = true) -> some View { modifier(CardBackground(padded: padded)) }
 
-    @available(*, deprecated, renamed: "group()")
-    func card() -> some View { modifier(CardBackground()) }
-    @available(*, deprecated, message: "Use group(padded: false)")
-    func cardSurface(radius: CGFloat = BL.Radius.group) -> some View { modifier(CardBackground(radius: radius, padded: false)) }
-    @available(*, deprecated, message: "Use .font(BLFont.label)")
-    func blLabel() -> some View { modifier(BLLabelStyle()) }
     /// Weekday abbreviation look: caption, semibold, uppercase, tracked.
     func blWeekday() -> some View { modifier(BLWeekdayStyle()) }
-    @available(*, deprecated, message: "The side stripe is gone; this draws nothing")
-    func signatureTick() -> some View { self }
 }
 
 // MARK: Motion

@@ -40,69 +40,6 @@ enum PrivacyLinks {
     }
 }
 
-/// Privacy policy, support and Delete everything, shown in the Learn tab.
-struct PrivacyAndDataSection: View {
-    @State private var confirmDelete = false
-    private let policyURL = PrivacyLinks.url("TSPrivacyPolicyURL")
-    private let supportURL = PrivacyLinks.url("TSSupportURL")
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(text: "Privacy and your data")
-            VStack(spacing: 0) {
-                NavigationLink {
-                    PrivacyPolicyView(webURL: policyURL)
-                } label: {
-                    row(symbol: "hand.raised", title: "Privacy policy", detail: "What stays on your phone, and what does not.", chevron: true)
-                }
-                .buttonStyle(.plain)
-                if let support = supportURL {
-                    Divider()
-                    Link(destination: support) {
-                        row(symbol: "questionmark.circle", title: "Support", detail: "Help and how to get in touch.", chevron: false)
-                    }
-                }
-                Divider()
-                Button(role: .destructive) { confirmDelete = true } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "trash").frame(width: 24).accessibilityHidden(true)
-                        Text("Delete everything").font(.headline)
-                        Spacer(minLength: 8)
-                    }
-                    .foregroundStyle(Color.red)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Erases your plan, setup and history from this phone")
-            }
-            .card()
-        }
-        .confirmationDialog("Delete everything?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete everything", role: .destructive) { DataEraser.eraseAll() }
-            Button("Keep my data", role: .cancel) {}
-        } message: {
-            Text("This erases your setup, plan, completed sessions and settings from this phone, then takes you back to the start. It cannot be undone. Workouts in the Health app are not touched.")
-        }
-    }
-
-    private func row(symbol: String, title: String, detail: String, chevron: Bool) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(BL.textSecondary).frame(width: 24).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline).foregroundStyle(BL.textPrimary)
-                Text(detail).font(.subheadline).foregroundStyle(BL.textSecondary)
-            }
-            Spacer(minLength: 8)
-            Image(systemName: chevron ? "chevron.right" : "arrow.up.right").font(.footnote.weight(.semibold))
-                .foregroundStyle(BL.textSecondary).accessibilityHidden(true)
-        }
-        .padding(.vertical, 6)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
-    }
-}
-
 /// The policy in plain words, readable offline. Mirrors the hosted page.
 struct PrivacyPolicyView: View {
     var webURL: URL?
@@ -117,21 +54,36 @@ struct PrivacyPolicyView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BL.Space.m) {
-                Text("Privacy policy").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
-                ForEach(Self.sections, id: \.0) { title, body in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(title).font(.headline).foregroundStyle(BL.textPrimary)
-                        Text(body).font(.body).foregroundStyle(BL.textPrimary)
+            VStack(alignment: .leading, spacing: BL.Space.sectionGap) {
+                ForEach(Self.sections, id: \.0) { title, text in
+                    VStack(alignment: .leading, spacing: BL.Space.headingGap) {
+                        SectionHeading(title)
+                        Text(text).font(BLFont.body).foregroundStyle(BL.textPrimary)
+                            .lineSpacing(3)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 if let webURL {
-                    Link("Read it on the web", destination: webURL).font(.headline)
+                    Link(destination: webURL) {
+                        HStack(spacing: BL.Space.xs) {
+                            Text("Read it on the web").font(BLFont.bodyEmphasis).underline()
+                            Image(systemName: "arrow.up.right").font(BLFont.caption.weight(.semibold))
+                                .accessibilityHidden(true)
+                        }
+                        .foregroundStyle(BL.textPrimary)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
                 }
             }
             .padding(.horizontal, BL.Space.gutter)
-            .padding(.top, BL.Space.s)
+            .padding(.top, BL.Space.l)
+            .padding(.bottom, BL.Space.xl)
+            .frame(maxWidth: BL.Space.readingWidth, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .background(BL.background.ignoresSafeArea())
+        .navigationTitle("Privacy policy")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -4,12 +4,12 @@ import SwiftUI
 /// Width is duration, height is intensity, color is sport. Never any text inside blocks.
 struct ProfileView: View {
     enum Mode: Equatable {
-        /// Session structure: work solid, warm and cool at 0.55 with a full fill edge, recovery hollow.
+        /// Session structure: work solid, warm and cool a solid lighter shade with a full fill edge, recovery hollow.
         case structure
         /// Week states: planned hollow, done solid, skipped hollow with a slash.
         case state(SessionState)
-        /// Player: completed solid, remaining dimmed per sport (see `remainingOpacity`), current block taller,
-        /// playhead at `progress` seconds.
+        /// Player: completed and current solid, remaining dimmed per sport (see `remainingOpacity`), the current
+        /// block 6 pt taller than it would be, playhead at `progress` seconds.
         case player(progress: TimeInterval)
     }
 
@@ -40,8 +40,10 @@ struct ProfileView: View {
     // MARK: Derived geometry
 
     private var isPlayer: Bool { if case .player = mode { return true } else { return false } }
-    /// Room above the tallest block for the playhead cap (2 pt line start plus 6 pt cap).
-    private var headroom: CGFloat { isPlayer ? 8 : 0 }
+    /// How much taller the block being played stands.
+    private static let currentLift: CGFloat = 6
+    /// Room above the tallest block in the player: the lift of the current block, then half of the 8 pt playhead cap.
+    private var headroom: CGFloat { isPlayer ? Self.currentLift + 4 : 0 }
 
     /// Compact Profiles (height 28 or less, or `compact` set; the week strip) draw one block per repeat set. At that size every rep
     /// would hit the 3 pt floor, a 1.5 pt stroke would fill it solid and planned could not read as hollow.
@@ -83,6 +85,16 @@ struct ProfileView: View {
         }
         switch s { case .swim: return BL.swimFill; case .bike: return BL.bikeFill; case .run: return BL.runFill }
     }
+
+    /// What the chart is drawn on: the player's black, the plate, or a group.
+    private var ground: Color {
+        if isPlayer { return BL.playerBackground }
+        return onBlack ? BL.plate : BL.surface
+    }
+
+    /// Warm up and cool down: the sport fill mixed 45 percent toward the ground, a solid colour that reads the same
+    /// as the 0.55 wash it replaces. The block keeps its full fill edge, which is what carries the 3:1 floor.
+    private func easyFill(_ color: Color) -> Color { color.mix(with: ground, by: 0.45) }
 
     /// Remaining player blocks on black. Lowest opacity per sport whose composite clears 3:1 (WCAG 1.4.11).
     private func remainingOpacity(_ s: Sport) -> Double {
@@ -153,7 +165,7 @@ struct ProfileView: View {
             }
 
             var h = blockHeight(step.level)
-            if i == playerIndex { h = min(height + 2, h + 2) }
+            if i == playerIndex { h += Self.currentLift }
             let rect = CGRect(x: x, y: baseline - h, width: w, height: h)
             let path = Path(roundedRect: rect, cornerRadius: BL.Radius.block, style: .continuous)
             let color = fill(step.sport)
@@ -171,10 +183,9 @@ struct ProfileView: View {
                     ctx.stroke(path.insetBy(0.75), with: .color(color), lineWidth: 1.5)
                 }
             case .player:
-                if i < playerIndex {
+                if i <= playerIndex {
+                    // Done and current are full fill, whatever kind of step they are.
                     ctx.fill(path, with: .color(color))
-                } else if i == playerIndex {
-                    drawStructure(&ctx, step: step, path: path, rect: rect, color: color)
                 } else if contrast == .increased {
                     ctx.stroke(path.insetBy(0.75), with: .color(color), lineWidth: 1.5)
                 } else {
@@ -287,15 +298,14 @@ struct ProfileView: View {
             }
         }
 
-        // Player playhead: the 2 pt line and the 6 pt cap are clamped so neither is clipped at an edge.
+        // Player playhead: a 4 pt line with an 8 pt cap, clamped so neither is clipped at an edge. It is drawn
+        // where the clock says, never animated.
         if case .player = mode {
             let raw = size.width * CGFloat(progress / total)
-            let px = min(size.width - 3, max(3, raw))
-            var line = Path()
-            line.move(to: CGPoint(x: px, y: top - 2))
-            line.addLine(to: CGPoint(x: px, y: baseline))
-            ctx.stroke(line, with: .color(BL.Player.accent), lineWidth: 2)
-            ctx.fill(Path(ellipseIn: CGRect(x: px - 3, y: top - 8, width: 6, height: 6)), with: .color(BL.Player.accent))
+            let px = min(size.width - 4, max(4, raw))
+            let lineTop = top - Self.currentLift
+            ctx.fill(Path(CGRect(x: px - 2, y: lineTop, width: 4, height: baseline - lineTop)), with: .color(BL.Player.accent))
+            ctx.fill(Path(ellipseIn: CGRect(x: px - 4, y: lineTop - 4, width: 8, height: 8)), with: .color(BL.Player.accent))
         }
     }
 
@@ -304,7 +314,7 @@ struct ProfileView: View {
         case .work:
             ctx.fill(path, with: .color(color))
         case .warm, .cool:
-            ctx.fill(path, with: .color(color.opacity(0.55)))
+            ctx.fill(path, with: .color(easyFill(color)))
             ctx.stroke(path.insetBy(0.5), with: .color(color), lineWidth: 1)
         case .recovery:
             ctx.stroke(path.insetBy(0.75), with: .color(color), lineWidth: 1.5)
@@ -328,8 +338,9 @@ struct ProfileView: View {
     }
 }
 
-/// Says what the bars in a Profile mean, so nobody has to guess which are easy and which are hard.
-/// Only the kinds of step the session really has are listed.
+/// Says what the bars in a Profile mean, in the session's own words: each kind of bar is named after the steps
+/// drawn with it ("Run", "Walk"), so nobody has to guess which are easy and which are hard.
+/// Only the kinds of step the session really has are listed. Shown in Session detail only.
 struct ProfileLegend: View {
     var steps: [PlanStep]
     var onBlack = false
@@ -337,29 +348,51 @@ struct ProfileLegend: View {
     var explainsScale = false
 
     private var sport: Sport { steps.first(where: { $0.kind == .work })?.sport ?? steps.first?.sport ?? .run }
-    private var color: Color {
-        if onBlack { switch sport { case .swim: return BL.Player.swimFill; case .bike: return BL.Player.bikeFill; case .run: return BL.Player.runFill } }
-        return sport.fill
-    }
-    private var ink: Color { onBlack ? BL.Player.textSecondary : BL.textSecondary }
-    private var hasEasyEnds: Bool { steps.contains { $0.kind == .warm || $0.kind == .cool } }
+    private var color: Color { onBlack ? sport.plateFill : sport.fill }
+    private var ground: Color { onBlack ? BL.plate : BL.surface }
+    private var ink: Color { onBlack ? BL.onPlateSecondary : BL.textSecondary }
+    private var hasWarm: Bool { steps.contains { $0.kind == .warm } }
+    private var hasCool: Bool { steps.contains { $0.kind == .cool } }
+    private var hasEasyEnds: Bool { hasWarm || hasCool }
     private var hasRest: Bool { steps.contains { $0.kind == .recovery } }
     private var workLevel: Int { steps.filter { $0.kind == .work }.map(\.level).max() ?? 2 }
-    private var workWord: String {
-        if workLevel >= 4 { return sport == .swim ? "Fast swim" : "Hard part" }
-        return workLevel == 3 ? "Steady part" : "Easy part"
-    }
     private var isSwim: Bool { steps.allSatisfy { $0.sport == .swim } }
     private var scaleText: String { isSwim ? "The scale under the chart is the distance swum so far." : "The scale under the chart is minutes so far." }
 
+    /// The name every step of this kind shares, without its length ("Run, 3 min" is "Run"). Nil when the steps of
+    /// the kind go by different names, so the caller falls back to a general word.
+    static func sharedName(_ steps: [PlanStep], kind: StepKind) -> String? {
+        let names = Set(steps.filter { $0.kind == kind }.map { step -> String in
+            let name = step.name
+            guard let comma = name.range(of: ", ", options: .backwards),
+                  name[comma.upperBound...].contains(where: \.isNumber) else { return name }
+            return String(name[..<comma.lowerBound])
+        })
+        guard names.count == 1, let name = names.first, !name.isEmpty else { return nil }
+        return name
+    }
+
+    /// The general word for the work bars, used when the work steps go by more than one name.
+    private var generalWorkWord: String {
+        if workLevel >= 4 { return sport == .swim ? "Fast swim" : "Hard part" }
+        return workLevel == 3 ? "Steady part" : "Easy part"
+    }
+
+    var workWord: String { Self.sharedName(steps, kind: .work) ?? generalWorkWord }
+    var restWord: String { Self.sharedName(steps, kind: .recovery) ?? "Easy rest" }
+    var endsWord: String {
+        if hasWarm && hasCool { return "Warm up and cool down" }
+        return Self.sharedName(steps, kind: hasWarm ? .warm : .cool) ?? (hasWarm ? "Warm up" : "Cool down")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: BL.Space.xs) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: BL.Space.l) { items; Spacer(minLength: 0) }
-                VStack(alignment: .leading, spacing: 4) { items }
+                VStack(alignment: .leading, spacing: BL.Space.xs) { items }
             }
             if explainsScale {
-                Text(scaleText).font(.caption).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
+                Text(scaleText).font(BLFont.caption).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -370,24 +403,24 @@ struct ProfileLegend: View {
     private var label: String {
         var parts: [String] = []
         if hasEasyEnds { parts.append("light bars are the easy warm up and cool down") }
-        parts.append("solid bars are the \(workWord.lowercased()), and taller means harder")
+        parts.append("solid bars are the \(generalWorkWord.lowercased()), and taller means harder")
         if hasRest { parts.append(sport == .swim ? "gaps are rest" : "outlined bars are easy rest") }
         return "Chart key: " + parts.joined(separator: ", ") + "."
     }
 
     @ViewBuilder private var items: some View {
         if hasEasyEnds {
-            item("Easy warm up and cool down") {
-                RoundedRectangle(cornerRadius: BL.Radius.block).fill(color.opacity(0.55))
+            item(endsWord) {
+                RoundedRectangle(cornerRadius: BL.Radius.block).fill(color.mix(with: ground, by: 0.45))
                     .overlay(RoundedRectangle(cornerRadius: BL.Radius.block).strokeBorder(color, lineWidth: 1))
             }
         }
         item(workWord) { RoundedRectangle(cornerRadius: BL.Radius.block).fill(color) }
         if hasRest {
             if sport == .swim {
-                Text("Gaps are rest").font(.caption.weight(.medium)).foregroundStyle(ink).lineLimit(1)
+                Text("Gaps are rest").font(BLFont.caption).foregroundStyle(ink).lineLimit(1)
             } else {
-                item("Easy rest") { RoundedRectangle(cornerRadius: BL.Radius.block).strokeBorder(color, lineWidth: 1.5) }
+                item(restWord) { RoundedRectangle(cornerRadius: BL.Radius.block).strokeBorder(color, lineWidth: 1.5) }
             }
         }
     }
@@ -395,7 +428,7 @@ struct ProfileLegend: View {
     private func item<G: View>(_ text: String, @ViewBuilder glyph: () -> G) -> some View {
         HStack(spacing: 6) {
             glyph().frame(width: 14, height: 10).accessibilityHidden(true)
-            Text(text).font(.caption.weight(.medium)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.8)
+            Text(text).font(BLFont.caption).foregroundStyle(ink).lineLimit(1)
         }
     }
 }

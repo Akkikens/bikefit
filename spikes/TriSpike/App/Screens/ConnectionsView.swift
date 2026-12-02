@@ -1,175 +1,219 @@
 import SwiftUI
 import BricklinePlanKit
 
-/// Methods, then Connections: every device the athlete connected, what state it is in, what it is used for, and a way
-/// to change devices. Recovery data comes from Apple Health and stays on the phone.
+/// You, then Connections: every device, whether it is on, what state it is in and what it is used for.
+/// Recovery data comes from Apple Health and stays on the phone.
 struct ConnectionsView: View {
     @ObservedObject private var setup = UserSetup.shared
     @ObservedObject private var readiness = ReadinessCoordinator.shared
     @ObservedObject private var engine = EngineAdapter.shared
     @ObservedObject private var strava = StravaClient.shared
+    /// The device whose change would restart the learning period, waiting for a yes.
+    @State private var pending: DeviceChoice?
+    @State private var toggles = 0
+    @State private var restarts = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var rows: [ReadinessPlainCopy.SourceRow] {
+    private var rows: [DeviceChoice: ReadinessPlainCopy.SourceRow] {
         let calendar = EngineBuilder.calendar()
-        return ReadinessPlainCopy.sourceRows(
+        let list = ReadinessPlainCopy.sourceRows(
             data: setup.data, assessment: engine.model.readiness, nights: readiness.nights,
             today: Demo.today, calendar: calendar)
+        return Dictionary(uniqueKeysWithValues: list.map { ($0.device, $0) })
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: BL.Space.sectionGap) {
-                Text(PrivacyCopy.connectionsIntro(stravaEnabled: strava.isEnabled))
-                    .font(.subheadline).foregroundStyle(BL.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                VStack(alignment: .leading, spacing: BL.Space.s) {
-                    SectionLabel(text: "Connected")
-                    VStack(spacing: 0) {
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                            SourceRowView(row: row)
-                            if index < rows.count - 1 { Divider().overlay(BL.separator) }
-                        }
-                    }
-                    .card()
-                }
-
-                if setup.data.hasRecoverySource { healthCard }
-                StravaCard()
-                if setup.data.readinessSources.count > 1 { preferredCard }
-                changeCard
+        ScrollViewReader { proxy in
+        List {
+            devicesSection
+            if setup.data.readinessSources.count > 1 { recoverySection }
+            if setup.data.hasRecoverySource { healthSection }
+            StravaCard()
+            Section {
+            } footer: {
+                ListFooter(PrivacyCopy.connectionsIntro(stravaEnabled: strava.isEnabled)).id("end")
             }
-            .padding(.horizontal, BL.Space.gutter)
-            .padding(.top, BL.Space.s)
-            .padding(.bottom, BL.Space.l)
         }
-        .background(BL.background.ignoresSafeArea())
+        .settingsList()
+        // Screenshot runs: -shotScroll opens the list at its end.
+        .onAppear { if ShotScroll.requested != nil { proxy.scrollTo("end", anchor: .bottom) } }
+        }
         .navigationTitle("Connections")
         .navigationBarTitleDisplayMode(.inline)
         .task { await readiness.refreshAndSync() }
-    }
-
-    // MARK: Apple Health
-
-    private var healthCard: some View {
-        VStack(alignment: .leading, spacing: BL.Space.s) {
-            SectionLabel(text: "Apple Health")
-            VStack(alignment: .leading, spacing: BL.Space.m) {
-                Text(OnboardingDevicesStep.whyLine)
-                    .font(.subheadline).foregroundStyle(BL.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(PrivacyCopy.health).font(.footnote).foregroundStyle(BL.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                CompactJargon(term: .hrv, label: "What is heart rate variability?", font: .subheadline, ink: BL.textSecondary, textHeight: 20)
-                Button {
-                    Task {
-                        if readiness.state.healthAsked { await readiness.refreshAndSync() } else { await readiness.requestHealthAccess() }
-                    }
-                } label: {
-                    Label(readiness.state.healthAsked ? "Check for new data" : "Allow Apple Health access", systemImage: "heart.text.square")
-                }
-                .buttonStyle(SecondaryButtonStyle())
-                if let line = OnboardingDevicesStep.resultLine(asked: readiness.state.healthAsked, status: readiness.status) {
-                    Text(line).font(.footnote).foregroundStyle(BL.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        .sensoryFeedback(.selection, trigger: toggles)
+        .sensoryFeedback(.warning, trigger: restarts)
+        .confirmationDialog(
+            pending.map { setup.data.devices.contains($0) ? "Turn off \($0.title)?" : "Turn on \($0.title)?" } ?? "",
+            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+            titleVisibility: .visible, presenting: pending
+        ) { device in
+            Button(setup.data.devices.contains(device) ? "Turn off \(device.title)" : "Turn on \(device.title)",
+                   role: setup.data.devices.contains(device) ? .destructive : nil) {
+                restarts += 1
+                change(device)
             }
-            .card()
+            Button("Keep my devices", role: .cancel) {}
+        } message: { _ in
+            Text("Changing the device restarts the 14 night learning period.")
         }
     }
 
-    // MARK: Which device to use
+    // MARK: Devices
 
-    private var preferredCard: some View {
-        let options = setup.data.recoveryOrder
-        return VStack(alignment: .leading, spacing: BL.Space.s) {
-            SectionLabel(text: "Which device to use")
-            VStack(alignment: .leading, spacing: BL.Space.m) {
-                Text("With more than one device, TriSpike uses the first with enough recent nights, in this order: Oura, WHOOP, Apple Watch, Garmin. Each device keeps its own usual range, because their numbers are not comparable. Changing the device restarts the 14 night learning period.")
-                    .font(.subheadline).foregroundStyle(BL.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Picker("Device for sleep and heart data", selection: Binding(
-                    get: { readiness.state.preferredSource },
-                    set: { readiness.setPreferred($0, today: Demo.today) })) {
-                    Text("Automatic").tag(ReadinessSource?.none)
-                    ForEach(options, id: \.self) { Text($0.displayName).tag(ReadinessSource?.some($0)) }
-                }
-                .pickerStyle(.menu)
-                .frame(minHeight: 44)
+    private var devicesSection: some View {
+        let states = rows
+        return Section {
+            ForEach(DeviceSelection.displayOrder) { device in
+                DeviceRow(
+                    device: device,
+                    isOn: Binding(get: { setup.data.devices.contains(device) }, set: { _ in ask(device) }),
+                    row: states[device])
+                    .settingsRow()
             }
-            .card()
+        } header: {
+            ListHeading("Devices")
+        } footer: {
+            ListFooter("Choosing Just my phone turns the other devices off. Turning off every device goes back to Just my phone.")
         }
     }
 
-    // MARK: Change devices
-
-    private var changeCard: some View {
-        VStack(alignment: .leading, spacing: BL.Space.s) {
-            SectionLabel(text: "Change devices")
-            VStack(spacing: 0) {
-                ForEach(Array(DeviceSelection.displayOrder.enumerated()), id: \.element.id) { index, device in
-                    Toggle(isOn: Binding(
-                        get: { setup.data.devices.contains(device) },
-                        set: { _ in change(device) })) {
-                        HStack(spacing: BL.Space.m) {
-                            Image(systemName: device.symbol).foregroundStyle(BL.textSecondary).frame(width: 24)
-                                .accessibilityHidden(true)
-                            Text(device.title).font(.body).foregroundStyle(BL.textPrimary)
-                            if device.isBeta { BetaBadge() }
-                        }
-                    }
-                    .tint(BL.accent)
-                    .frame(minHeight: 44)
-                    .padding(.vertical, 4)
-                    if index < DeviceSelection.displayOrder.count - 1 { Divider().overlay(BL.separator) }
-                }
-            }
-            .card()
-            Text("Choosing Just my phone turns the other devices off. Turning off every device goes back to Just my phone.")
-                .font(.footnote).foregroundStyle(BL.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+    /// A change that moves the device in use restarts its learning period, so it asks first. Any other change is direct.
+    private func ask(_ device: DeviceChoice) {
+        var next = setup.data
+        next.devices = DeviceSelection.toggled(device, in: next.devices)
+        guard next.devices != setup.data.devices else { return }
+        let inUse = setup.data.recoveryOrder.first
+        if inUse != nil, inUse != next.recoveryOrder.first {
+            pending = device
+        } else {
+            toggles += 1
+            change(device)
         }
     }
 
     private func change(_ device: DeviceChoice) {
         let old = setup.data
-        setup.toggleDevice(device)
+        withAnimation(Motion(reduce: reduceMotion).layout) {
+            setup.toggleDevice(device)
+        }
         readiness.devicesChanged(from: old, to: setup.data, today: Demo.today)
         Task { await readiness.refreshAndSync() }
     }
-}
 
-private struct SourceRowView: View {
-    var row: ReadinessPlainCopy.SourceRow
+    // MARK: Which device to use
 
-    var body: some View {
-        HStack(alignment: .top, spacing: BL.Space.m) {
-            Image(systemName: row.device.symbol).font(.title3).foregroundStyle(BL.textPrimary).frame(width: 28)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: BL.Space.s) {
-                    Text(row.device.title).font(.headline).foregroundStyle(BL.textPrimary)
-                    if row.device.isBeta { BetaBadge() }
-                }
-                Label(row.state.label, systemImage: symbol)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(ink)
-                Text(row.usedFor).font(.subheadline).foregroundStyle(BL.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let note = row.note {
-                    Text(note).font(.footnote).foregroundStyle(BL.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+    private var recoverySection: some View {
+        let options = setup.data.recoveryOrder
+        return Section {
+            Picker(selection: Binding(
+                get: { readiness.state.preferredSource },
+                set: { readiness.setPreferred($0, today: Demo.today) })) {
+                Text("Automatic").tag(ReadinessSource?.none)
+                ForEach(options, id: \.self) { Text($0.displayName).tag(ReadinessSource?.some($0)) }
+            } label: {
+                Text("Device for sleep and heart data").font(BLFont.body).foregroundStyle(BL.textPrimary)
             }
-            Spacer(minLength: 0)
+            .pickerStyle(.menu)
+            .tint(BL.textSecondary)
+            .settingsRow()
+        } header: {
+            ListHeading("Recovery source")
+        } footer: {
+            ListFooter("With more than one device, TriSpike uses the first with enough recent nights, in this order: Oura, WHOOP, Apple Watch, Garmin. Each device keeps its own usual range, because their numbers are not comparable. Changing the device restarts the 14 night learning period.")
         }
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 
-    private var symbol: String {
-        switch row.state {
+    // MARK: Apple Health
+
+    @ViewBuilder private var healthSection: some View {
+        let asked = readiness.state.healthAsked
+        let result = OnboardingDevicesStep.resultLine(asked: asked, status: readiness.status)
+        Section {
+            if asked {
+                Button {
+                    Task { await readiness.refreshAndSync() }
+                } label: {
+                    SettingRow(symbol: "arrow.clockwise", title: "Check for new data", mark: .none)
+                }
+                .settingsRow()
+            } else {
+                // The permission is still to ask for, so it is the one full-width action here.
+                Button {
+                    Task { await readiness.requestHealthAccess() }
+                } label: {
+                    Label("Allow Apple Health access", systemImage: "heart.text.square")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .bareRow()
+            }
+        } header: {
+            ListHeading("Apple Health", lead: OnboardingDevicesStep.whyLine,
+                        term: .hrv, termLabel: "What is heart rate variability?")
+        } footer: {
+            ListFooter([PrivacyCopy.health, result].compactMap { $0 }.joined(separator: " "))
+        }
+    }
+}
+
+/// One device: its glyph and name with a switch, and when it is on, its state and what it is used for.
+private struct DeviceRow: View {
+    var device: DeviceChoice
+    @Binding var isOn: Bool
+    var row: ReadinessPlainCopy.SourceRow?
+    @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 20
+    @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = 28
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: BL.Space.xs) {
+            Toggle(isOn: $isOn) {
+                HStack(spacing: BL.Space.m) {
+                    Image(systemName: device.symbol)
+                        .font(.system(size: glyphSize, weight: .semibold))
+                        .foregroundStyle(BL.textPrimary)
+                        .frame(width: glyphWidth)
+                        .accessibilityHidden(true)
+                    if type.isAccessibilitySize {
+                        // Large text: the badge goes under the name, so the name never breaks inside a word.
+                        VStack(alignment: .leading, spacing: BL.Space.xs) {
+                            Text(device.title).font(BLFont.body).foregroundStyle(BL.textPrimary)
+                            if device.isBeta { BetaBadge() }
+                        }
+                    } else {
+                        Text(device.title).font(BLFont.body).foregroundStyle(BL.textPrimary)
+                        if device.isBeta { BetaBadge() }
+                    }
+                }
+            }
+            .tint(BL.accent)
+            if let row {
+                VStack(alignment: .leading, spacing: BL.Space.xs) {
+                    // "Just my phone" reads nothing, so it has no state to show.
+                    if row.state != .notRead {
+                        HStack(spacing: BL.Space.xs) {
+                            Image(systemName: symbol(row.state)).accessibilityHidden(true)
+                            Text(row.state.label)
+                        }
+                        .font(BLFont.label)
+                        .foregroundStyle(ink(row.state))
+                    }
+                    Text(row.usedFor).font(BLFont.caption).foregroundStyle(BL.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let note = row.note {
+                        Text(note).font(BLFont.caption).foregroundStyle(BL.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.leading, glyphWidth + BL.Space.m)
+                .accessibilityElement(children: .combine)
+                .transition(.opacity)
+            }
+        }
+    }
+
+    private func symbol(_ state: ReadinessPlainCopy.SourceState) -> String {
+        switch state {
         case .inUse: "checkmark.circle.fill"
         case .calibrating: "hourglass"
         case .paused: "pause.circle"
@@ -179,8 +223,8 @@ private struct SourceRowView: View {
         }
     }
 
-    private var ink: Color {
-        switch row.state {
+    private func ink(_ state: ReadinessPlainCopy.SourceState) -> Color {
+        switch state {
         case .inUse, .standby: BL.success
         default: BL.textSecondary
         }
