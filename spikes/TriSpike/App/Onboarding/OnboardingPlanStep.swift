@@ -177,19 +177,24 @@ struct OnboardingPlanStep: View {
             : "A first look at a normal week of your plan."
         if firstWeek.contains(where: \.isTest) { note += " It includes a short test that sets your own paces." }
         let total = firstWeek.reduce(0) { $0 + $1.minutes }
-        if total > 0 { note += " About \(OBFormat.duration(minutes: total)) this week." }
+        if total > 0 { note += " About \(OBFormat.duration(minutes: total).unbroken) this week." }
         return note
     }
 
     // MARK: Numbers under the plate
 
+    /// The plan's size in one sentence, the two numbers in the heavier weight. When the week drawn above is
+    /// clearly lighter than the average, the sentence says why the two differ.
     private var readouts: some View {
-        HStack(alignment: .top, spacing: BL.Space.xl) {
-            Readout(label: "Hours", value: hoursText, unit: "per week")
-            Readout(label: "Sessions", value: "\(sessions)", unit: "per week")
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, BL.Space.xs)
+        let hours = "\(hoursText) \(hoursText == "1" ? "hour" : "hours")".unbroken
+        let count = OBFormat.plural(sessions, "session", "sessions").unbroken
+        let firstWeekMinutes = Double(firstWeek.reduce(0) { $0 + $1.minutes })
+        let lighter = firstWeekMinutes > 0 && firstWeekMinutes < model.hoursPerWeek * 60 * 0.85
+        return Text("\(Text(hours).font(BLFont.bodyEmphasis)) and \(Text(count).font(BLFont.bodyEmphasis)) a week, on average over the plan.\(lighter ? " Your first weeks are lighter and build up from there." : "")")
+            .font(BLFont.body)
+            .foregroundStyle(BL.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel("\(hoursText) hours and \(sessions) sessions a week, on average over the plan.\(lighter ? " Your first weeks are lighter and build up from there." : "")")
     }
 
     // MARK: The season

@@ -23,6 +23,15 @@ final class ScrollMemory {
         live = [:]
         held = [:]
     }
+
+    /// Waits until a screen that has just appeared is on its navigation bar. Pair it with `glide`: a scroll that
+    /// jumps leaves the large title standing over the content, a short animated one collapses it as a finger would.
+    static func settle() async {
+        try? await Task.sleep(for: .milliseconds(120))
+    }
+
+    /// The short animation a programmatic scroll rides, so the navigation bar follows it.
+    static let glide: Animation = .easeOut(duration: 0.2)
 }
 
 /// Put on a ScrollView: it reports its place to `ScrollMemory` and returns to a held place after a rebuild.
@@ -36,12 +45,11 @@ struct RemembersScroll: ViewModifier {
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
                 ScrollMemory.shared.note(key, offset: y)
             }
-            .onAppear {
-                if let y = ScrollMemory.shared.take(key), y > 0 {
-                    position.scrollTo(y: y)
-                } else if let y = ShotScroll.requested {
-                    position.scrollTo(y: y)
-                }
+            .task {
+                let held = ScrollMemory.shared.take(key)
+                guard let y = (held ?? 0) > 0 ? held : ShotScroll.requested else { return }
+                await ScrollMemory.settle()
+                withAnimation(ScrollMemory.glide) { position.scrollTo(y: y) }
             }
     }
 }
@@ -60,7 +68,10 @@ struct ShotScroll: ViewModifier {
         if let y = Self.requested {
             content
                 .scrollPosition($position)
-                .onAppear { position.scrollTo(y: y) }
+                .task {
+                    await ScrollMemory.settle()
+                    withAnimation(ScrollMemory.glide) { position.scrollTo(y: y) }
+                }
         } else {
             content
         }

@@ -172,17 +172,17 @@ struct WatchSendControl: View {
             case .sending:
                 HStack(spacing: BL.Space.s) {
                     ProgressView()
-                    Text("Sending to your watch").font(.subheadline.weight(.medium)).foregroundStyle(BL.textPrimary)
+                    Text("Sending to your watch").font(BLFont.secondary.weight(.medium)).foregroundStyle(BL.textPrimary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .accessibilityElement(children: .combine)
             case .sent(let day):
                 VStack(alignment: .leading, spacing: 4) {
                     Label("On your watch for \(WatchSendRules.dayPhrase(day, now: Date(), calendar: .current))", systemImage: "checkmark.circle.fill")
-                        .font(.subheadline.weight(.medium))
+                        .font(BLFont.secondary.weight(.medium))
                         .foregroundStyle(BL.success)
                     Text("Open the Workout app on your watch to start it.")
-                        .font(.footnote)
+                        .font(BLFont.caption)
                         .foregroundStyle(BL.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -190,7 +190,7 @@ struct WatchSendControl: View {
                 .transition(.opacity)
             case .failed(let message):
                 Label(message, systemImage: "exclamationmark.triangle")
-                    .font(.subheadline)
+                    .font(BLFont.secondary)
                     .foregroundStyle(BL.warning)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -198,7 +198,7 @@ struct WatchSendControl: View {
                     .buttonStyle(SecondaryButtonStyle())
             }
         }
-        .animation(Motion(reduce: reduceMotion).animation(.easeOut(duration: 0.2)), value: state)
+        .animation(Motion(reduce: reduceMotion).layout, value: state)
         .sensoryFeedback(.success, trigger: isSent) { _, now in now }
         .task(id: key) {
             await sender.refresh(key: key, planIDs: Set(plans().map(\.id)), scheduledFor: scheduledFor)

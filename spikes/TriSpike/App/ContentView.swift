@@ -162,6 +162,8 @@ enum LaunchArgs {
 ///   -screenConnections                open the Connections screen (You tab)
 ///   -tracker appleWatch|whoop|oura|garmin|otherWatch|phoneOnly   (a comma list picks several: -tracker appleWatch,oura)
 ///   -readinessFixture none|calibrating|onTrack|below|stale        made up nights for the simulator
+///   -shotDevices <list>               draw the app with these devices for this launch only, without saving them
+///                                     (the readiness line needs a device that supplies sleep and heart data)
 ///   -resetSetup                       clear setup, so onboarding shows
 ///   -skipOnboarding                   go straight to the tabs. Saves hasOnboarded = true, which is harmless on a test device.
 ///

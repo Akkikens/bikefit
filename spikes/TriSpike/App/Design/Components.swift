@@ -304,8 +304,6 @@ struct Readout: View {
     var label: String
     var value: String
     var unit: String = ""
-    /// Numerals are primary ink (or the plate's ink). Kept for callers from before the redesign; ignored on a plate.
-    var ink: Color? = nil
     /// When set, the label opens the glossary entry for this word.
     var term: Term? = nil
     var estimated = false
@@ -314,8 +312,9 @@ struct Readout: View {
     var alignment: HorizontalAlignment = .leading
     @Environment(\.onPlate) private var onPlate
 
-    private var valueInk: Color { onPlate ? BL.onPlate : (ink ?? BL.textPrimary) }
-    private var quietInk: Color { onPlate ? BL.onPlateSecondary : BL.textSecondary }
+    /// Numerals are primary ink, or the plate's ink: never sport-coloured.
+    private var valueInk: Color { onPlate ? BL.onPlate : BL.textPrimary }
+    fileprivate var quietInk: Color { onPlate ? BL.onPlateSecondary : BL.textSecondary }
 
     var body: some View {
         VStack(alignment: alignment, spacing: 2) {
@@ -331,18 +330,39 @@ struct Readout: View {
                     if !unit.isEmpty { Text(unit).font(BLFont.unit).foregroundStyle(quietInk).lineLimit(1) }
                 }
             }
-            if let term {
-                JargonText(term: term, label: label, font: BLFont.label, ink: quietInk)
-            } else {
-                Text(label).font(BLFont.label).foregroundStyle(quietInk)
-            }
+            // One link per readout. An estimate is a fact about the number, not a warning: secondary ink, never
+            // orange. It is the link when the label is not one, and plain text beside the label when it is.
             if estimated {
-                // An estimate is a fact about the number, not a warning: secondary ink, never orange.
-                JargonText(term: .estimated, label: "estimate", font: BLFont.caption, ink: quietInk)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: term == nil ? BL.Space.xs : 0) {
+                        labelText(comma: true); estimateText(inline: true)
+                    }
+                    VStack(alignment: alignment, spacing: 2) { labelText(comma: false); estimateText(inline: false) }
+                }
+            } else {
+                labelText(comma: false)
             }
         }
         // A readout with a glossary link keeps its children, so VoiceOver can reach the link.
         .accessibilityElement(children: term == nil && !estimated ? .combine : .contain)
+    }
+}
+
+extension Readout {
+    @ViewBuilder fileprivate func labelText(comma: Bool) -> some View {
+        if let term {
+            JargonText(term: term, label: label, font: BLFont.label, ink: quietInk)
+        } else {
+            Text(comma ? label + "," : label).font(BLFont.label).foregroundStyle(quietInk).lineLimit(1).fixedSize()
+        }
+    }
+
+    @ViewBuilder fileprivate func estimateText(inline: Bool) -> some View {
+        if term == nil {
+            JargonText(term: .estimated, label: "estimate", font: BLFont.label, ink: quietInk)
+        } else {
+            Text(inline ? ", estimate" : "estimate").font(BLFont.label).foregroundStyle(quietInk).lineLimit(1).fixedSize()
+        }
     }
 }
 
@@ -464,17 +484,20 @@ struct PrimaryButtonStyle: ButtonStyle {
 }
 
 /// The quiet partner of the primary button: the same capsule in the control fill with a primary ink label and no
-/// outline. `compact` hugs its label and is 44 pt tall.
+/// outline. `compact` hugs its label and is 44 pt tall; `beside` hugs its label at the full 52 pt, for a secondary
+/// that shares a row with the primary button.
 struct SecondaryButtonStyle: ButtonStyle {
     var compact: Bool = false
+    var beside: Bool = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Face(configuration: configuration, compact: compact)
+        Face(configuration: configuration, compact: compact || beside, tall: !compact || beside)
     }
 
     private struct Face: View {
         let configuration: ButtonStyleConfiguration
         let compact: Bool
+        let tall: Bool
         @Environment(\.onPlate) private var onPlate
         @Environment(\.colorSchemeContrast) private var contrast
         var body: some View {
@@ -484,7 +507,7 @@ struct SecondaryButtonStyle: ButtonStyle {
                 .foregroundStyle(onPlate ? BL.onPlate : BL.textPrimary)
                 .padding(.horizontal, compact ? BL.Space.l : BL.Space.xl)
                 .padding(.vertical, BL.Space.s)
-                .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? 44 : 52)
+                .frame(maxWidth: compact ? nil : .infinity, minHeight: tall ? 52 : 44)
                 .background(onPlate ? BL.plateRaised : BL.controlFill, in: Capsule())
                 .overlay {
                     if contrast == .increased {
@@ -566,27 +589,21 @@ struct PressScaleStyle: ButtonStyle {
 
 // MARK: Pinned action bar
 
-/// The actions of a screen, pinned above the home indicator on the system bar material with a hairline on top.
-/// Attach with `.pinnedActionBar { ... }` on the scroll view.
+/// The actions of a screen, pinned above the home indicator on the flat canvas with a hairline on top: the page
+/// ends cleanly at the bar and nothing shows through it. Attach with `safeAreaInset(edge: .bottom, spacing: 0)`.
 struct PinnedActionBar<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.colorSchemeContrast) private var contrast
     var body: some View {
         VStack(spacing: BL.Space.s) { content }
             .padding(.horizontal, BL.Space.gutter)
             .padding(.top, BL.Space.m)
             .padding(.bottom, BL.Space.s)
             .frame(maxWidth: .infinity)
-            .background(.bar)
+            .background(BL.background.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) {
-                Rectangle().fill(BL.separator).frame(height: 0.5).accessibilityHidden(true)
+                Rectangle().fill(BL.separator).frame(height: BL.edgeWidth(contrast)).accessibilityHidden(true)
             }
-    }
-}
-
-extension View {
-    /// Pins an action bar to the bottom safe area; scrolling content passes under its material.
-    func pinnedActionBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { PinnedActionBar { bar() } }
     }
 }
 
@@ -766,18 +783,22 @@ struct SeasonBand: View {
     var recoveryWeeks: Set<Int>? = nil
     /// False where the band is a picture only (the plan preview in setup).
     var opensSheet: Bool = true
+    /// Each phase named under its weeks, so the groups do not have to be guessed.
+    var showsNames: Bool = true
     var accessibilityText: String? = nil
 
     @State private var showingPhases = false
     @Environment(\.onPlate) private var onPlate
     @ScaledMetric(relativeTo: .footnote) private var segmentHeight: CGFloat = 14
+    /// Room under the segments for the phase names.
+    @ScaledMetric(relativeTo: .footnote) private var nameBand: CGFloat = 22
 
     private static let dot: CGFloat = 4
     private static let dotGap: CGFloat = 3
 
     var body: some View {
         let band = drawing
-            .frame(height: segmentHeight + Self.dot + Self.dotGap)
+            .frame(height: segmentHeight + Self.dot + Self.dotGap + (showsNames ? nameBand : 0))
             .frame(maxWidth: .infinity)
         if opensSheet {
             Button { showingPhases = true } label: {
@@ -809,16 +830,35 @@ struct SeasonBand: View {
         let ahead = onPlate ? BL.onPlateSecondary : BL.textSecondary
         let radius = BL.Radius.block
         let full = segmentHeight
+        let names = showsNames
+        let below = showsNames ? nameBand : 0
         return Canvas { ctx, size in
             let weeks = phases.reduce(0) { $0 + $1.1 }
             guard weeks > 0 else { return }
             let weekGap: CGFloat = 2, phaseGap: CGFloat = 6
             let gaps = weekGap * CGFloat(weeks - phases.count) + phaseGap * CGFloat(max(0, phases.count - 1))
             let width = max(1, (size.width - gaps) / CGFloat(weeks))
-            let baseline = size.height
+            let baseline = size.height - below
             var x: CGFloat = 0
             var week = 1
-            for (_, length) in phases {
+            var lastNameEnd: CGFloat = -.infinity
+            for (index, (phase, length)) in phases.enumerated() {
+                if names, length > 0 {
+                    // The name sits under the first week of its phase. The phase you are in is bright, the rest quiet.
+                    // A name wider than a short last phase is set against the right edge; one with no room is left out.
+                    let isNow = current >= week && current < week + length
+                    let label = ctx.resolve(Text(phase.displayName).font(BLFont.label).foregroundStyle(isNow ? past : ahead))
+                    let labelSize = label.measure(in: CGSize(width: size.width, height: below))
+                    let groupWidth = CGFloat(length) * width + CGFloat(length - 1) * weekGap
+                    var start = x
+                    if labelSize.width > groupWidth, index == phases.count - 1 { start = size.width - labelSize.width }
+                    let fits = start >= lastNameEnd + 6 && start + labelSize.width <= size.width + 0.5
+                        && (labelSize.width <= groupWidth + phaseGap - 6 || index == phases.count - 1)
+                    if fits, labelSize.height <= below {
+                        ctx.draw(label, at: CGPoint(x: start, y: baseline + max(2, (below - labelSize.height) / 2 + 1)), anchor: .topLeading)
+                        lastNameEnd = start + labelSize.width
+                    }
+                }
                 for _ in 0..<length {
                     let h = recoveries.contains(week) ? full * 0.6 : full
                     let rect = CGRect(x: x, y: baseline - h, width: width, height: h)
@@ -840,13 +880,20 @@ struct SeasonBand: View {
 
 /// What the dot and the short segment on the season band mean, as one line with each name explained.
 struct SeasonBandNotes: View {
+    var showsTest = true
+    var showsRecovery = true
     @Environment(\.onPlate) private var onPlate
     var body: some View {
         let ink = onPlate ? BL.onPlateSecondary : BL.textSecondary
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: BL.Space.l) { test(ink); recovery(ink); Spacer(minLength: 0) }
-            VStack(alignment: .leading, spacing: BL.Space.s) { test(ink); recovery(ink) }
+            HStack(spacing: BL.Space.l) { marks(ink); Spacer(minLength: 0) }
+            VStack(alignment: .leading, spacing: BL.Space.s) { marks(ink) }
         }
+    }
+
+    @ViewBuilder private func marks(_ ink: Color) -> some View {
+        if showsRecovery { recovery(ink) }
+        if showsTest { test(ink) }
     }
 
     private func test(_ ink: Color) -> some View {
@@ -966,6 +1013,12 @@ struct TargetText: View {
     }
 }
 
+extension String {
+    /// The same words held together with non-breaking spaces, for a duration or a clock time inside a sentence:
+    /// "1 h 59 min" never ends a line on its "1".
+    var unbroken: String { replacingOccurrences(of: " ", with: "\u{00A0}") }
+}
+
 /// Times with their unit, never a bare "1:45": "15 s", "40 min", "1 min 45 s", "1 h 10 min".
 func duration(_ s: TimeInterval) -> String {
     let total = max(0, Int(s.rounded()))
@@ -988,7 +1041,8 @@ struct ChecklistRow: View {
             HStack(spacing: BL.Space.m) {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: markSize, weight: .semibold))
-                    .foregroundStyle(done ? BL.accent : BL.textSecondary)
+                    // Done is the success green everywhere on Race: the timeline's ticks and these.
+                    .foregroundStyle(done ? BL.success : BL.textSecondary)
                     .contentTransition(.symbolEffect(.replace))
                     .accessibilityHidden(true)
                 Text(text).font(BLFont.body).foregroundStyle(BL.textPrimary)

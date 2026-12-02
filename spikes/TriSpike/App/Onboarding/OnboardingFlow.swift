@@ -5,7 +5,9 @@ import UIKit
 /// Reads and writes `UserSetup.shared` live, so quitting mid flow loses nothing.
 ///
 /// Steps: 0 Welcome, 1 Your race, 2 Your week, 3 Where you start, 4 Your devices, 5 Your plan.
-/// The safety note is the last block of Your plan, and the button under it is the explicit tap that confirms it.
+/// The safety note is the last block of Your plan. The button reads "Read the safety note" and brings the note
+/// on screen until its last line has been shown; only then is it "I understand, start training", the explicit
+/// tap that confirms it. Nobody can confirm a note that was never on screen.
 ///
 /// The same steps, from Your race on, also change the answers later without wiping anything (`editing`):
 /// completed sessions stay, Back stops at the first question and Cancel puts the old answers back.
@@ -20,6 +22,8 @@ struct OnboardingFlow: View {
     @ObservedObject private var setup = UserSetup.shared
     @State private var step: Int
     @State private var goingForward = true
+    /// True once the end of the safety note has been on screen in this visit to Your plan.
+    @State private var safetyShown = false
     /// How far the page has followed a drag from the left edge. Springs back by itself when the finger lifts.
     @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.4, dampingFraction: 1))) private var edgePull: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -53,15 +57,23 @@ struct OnboardingFlow: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
-            ScrollView {
-                stepContent
-                    .padding(.horizontal, BL.Space.gutter)
-                    .padding(.bottom, BL.Space.xl)
-                    .frame(maxWidth: BL.Space.readingWidth, alignment: .leading)
-                    .frame(maxWidth: .infinity)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    stepContent
+                        .padding(.horizontal, BL.Space.gutter)
+                        .padding(.bottom, BL.Space.xl)
+                        .frame(maxWidth: BL.Space.readingWidth, alignment: .leading)
+                        .frame(maxWidth: .infinity)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .shotScroll()
+                .onChange(of: showSafety) { _, _ in
+                    withAnimation(motion.page) { proxy.scrollTo(OnboardingSafetyStep.endAnchor, anchor: .bottom) }
+                    // VoiceOver reads the note, since the page moved without a swipe.
+                    UIAccessibility.post(notification: .announcement,
+                                         argument: "A note on safety. " + OnboardingSafetyStep.acknowledgement)
+                }
             }
-            .scrollDismissesKeyboard(.interactively)
-            .shotScroll()
             .id(step)
             .transition(motion.pageTransition(forward: goingForward))
             .offset(x: reduceMotion ? 0 : edgePull)
@@ -69,10 +81,19 @@ struct OnboardingFlow: View {
         .background(BL.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
         .simultaneousGesture(edgeBack)
+        .onPreferenceChange(SafetyNoteShownKey.self) { shown in
+            if shown, step == Self.lastStep { safetyShown = true }
+        }
         .onChange(of: step) { _, _ in
+            safetyShown = false
             UIAccessibility.post(notification: .screenChanged, argument: nil)
         }
     }
+
+    /// The acknowledgement is only on offer once the safety note has been shown.
+    private var needsSafetyRead: Bool { step == Self.lastStep && !editing && !safetyShown }
+    /// Counts taps on "Read the safety note"; each one brings the note on screen.
+    @State private var showSafety = 0
 
     // MARK: Steps
 
@@ -177,21 +198,39 @@ struct OnboardingFlow: View {
             .accessibilityHint(raceDateTooClose ? "Pick a later race date first, or train without a date" : "")
         }
         .animation(motion.layout, value: raceDateTooClose)
+        .animation(motion.quick, value: needsSafetyRead)
     }
 
     private var primaryTitle: String {
+        Self.primaryTitle(step: step, editing: editing, safetyShown: safetyShown)
+    }
+
+    /// What the one button says. On Your plan in first setup it asks for the safety note to be read first.
+    static func primaryTitle(step: Int, editing: Bool, safetyShown: Bool) -> String {
         switch step {
         case 0: return "Get started"
-        case Self.lastStep: return editing ? "Save changes" : "I understand, start training"
+        case lastStep:
+            if editing { return "Save changes" }
+            return safetyShown ? "I understand, start training" : "Read the safety note"
         default: return "Next"
         }
+    }
+
+    /// True when a tap on the button may record the safety acknowledgement: first setup, the last step, and the
+    /// note has been on screen.
+    static func canAcknowledge(step: Int, editing: Bool, safetyShown: Bool) -> Bool {
+        step == lastStep && !editing && safetyShown
     }
 
     private func primaryAction() {
         switch step {
         case Self.lastStep:
             if !editing {
-                // The safety note sits right above this button; the tap is the confirmation.
+                guard Self.canAcknowledge(step: step, editing: editing, safetyShown: safetyShown) else {
+                    showSafety += 1
+                    return
+                }
+                // The safety note has been shown and sits above this button; the tap is the confirmation.
                 setup.data.acknowledged = true
                 setup.data.hasOnboarded = true
             }
@@ -240,6 +279,12 @@ struct OnboardingFlow: View {
             && value.startLocation.x < 24
             && value.translation.width > abs(value.translation.height)
     }
+}
+
+/// Reported by the safety note once its last line is on screen.
+struct SafetyNoteShownKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 /// Change the answers after setup, without clearing anything: opens the setup questions from Your race on.

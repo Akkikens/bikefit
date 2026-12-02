@@ -25,6 +25,8 @@ struct OnboardingNumbersStep: View {
     private var motion: Motion { Motion(reduce: reduceMotion) }
     /// Controls under a row line up with its text, past the sport disc.
     @ScaledMetric(relativeTo: .body) private var discScale: CGFloat = 1
+    /// The watts box grows with the text, so three digits never clip.
+    @ScaledMetric(relativeTo: .body) private var wattsWidth: CGFloat = 96
     private var textInset: CGFloat { 28 * min(discScale, 1.6) + BL.Space.m }
 
     var body: some View {
@@ -62,11 +64,11 @@ struct OnboardingNumbersStep: View {
                 RowGroup {
                     paceRow(.swim, sport: .swim, term: .css, label: "Swim speed (CSS)",
                             detail: "Your steady hard pace for every 100 m. Found with a 400 m swim and a 200 m swim.",
-                            unit: "per 100 m", example: "1:45")
+                            unit: "per 100 m")
                     bikeRow
                     paceRow(.run, sport: .run, term: .threshold, label: "Run pace (threshold)",
                             detail: "A hard but steady pace you could hold for about an hour. Found with a 30 minute hard run.",
-                            unit: "per km", example: "5:30")
+                            unit: "per km")
                 }
             }
         }
@@ -152,55 +154,72 @@ struct OnboardingNumbersStep: View {
         if pace == .swim { setup.data.cssSecondsPer100 = seconds } else { setup.data.thresholdPaceSecondsPerKm = seconds }
     }
 
-    /// A pace: its value as a button that opens two wheels, minutes and seconds. The wheels write through the same
-    /// minutes:seconds text and the same ranges as before, so a pace outside the range is not kept.
+    /// The row's state as a value, so every tap goes through the same rules the tests check.
+    private func entry(_ pace: Pace) -> PaceEntry {
+        PaceEntry(value: value(pace), isOpen: open == pace,
+                  range: pace == .swim ? Self.swimRange : Self.runRange,
+                  start: pace == .swim ? Self.swimStart : Self.runStart)
+    }
+
+    private func apply(_ pace: Pace, _ change: (inout PaceEntry) -> Void) {
+        var e = entry(pace)
+        change(&e)
+        if e.value != value(pace) { store(e.value, for: pace) }
+        if e.isOpen { open = pace } else if open == pace { open = nil }
+    }
+
+    /// A pace: its value as a button that opens two wheels, minutes and seconds. Opening the wheels keeps nothing:
+    /// a pace becomes the athlete's own only when a wheel is turned or "Use this pace" is tapped, and the wheels
+    /// cannot land outside the range the plan accepts.
     private func paceRow(_ pace: Pace, sport: Sport, term: Term, label: String, detail: String,
-                         unit: String, example: String) -> some View {
-        let range = pace == .swim ? Self.swimRange : Self.runRange
-        let start = pace == .swim ? Self.swimStart : Self.runStart
-        let current = value(pace)
-        let isOpen = open == pace
+                         unit: String) -> some View {
+        let e = entry(pace)
+        let isOpen = e.isOpen
         return VStack(alignment: .leading, spacing: BL.Space.m) {
             heading(sport: sport, term: term, label: label, detail: detail)
-            HStack(spacing: BL.Space.s) {
-                Button {
-                    if isOpen {
-                        open = nil
-                    } else {
-                        if current == nil { store(start, for: pace) }
-                        open = pace
-                    }
-                } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: BL.Space.xs) {
-                        Text(current.map { OBFormat.mmss($0) } ?? "Enter my pace")
-                            .font(BLFont.rowNumeral)
-                        if current != nil { Text(unit).font(BLFont.unit) }
-                    }
-                }
-                .buttonStyle(SecondaryButtonStyle(compact: true))
-                .accessibilityLabel(current.map { "\(label), \(OBFormat.mmss($0)) \(unit)" } ?? "\(label), estimated for now")
-                .accessibilityHint(isOpen ? "Closes the wheels" : "Opens wheels for minutes and seconds")
-                if current != nil {
-                    Button("Use an estimate") {
-                        store(nil, for: pace)
-                        open = nil
-                    }
-                    .buttonStyle(LinkButtonStyle(chevron: false))
-                    .padding(.leading, BL.Space.s)
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: BL.Space.s) { paceButtons(pace, e, label: label, unit: unit) }
+                VStack(alignment: .leading, spacing: BL.Space.s) { paceButtons(pace, e, label: label, unit: unit) }
             }
             .padding(.leading, textInset)
             if isOpen {
-                PaceWheels(seconds: current ?? start, range: range) { text in
-                    store(OBFormat.parseMMSS(text, range: range), for: pace)
+                PaceWheels(seconds: e.wheelSeconds, range: e.range) { seconds in
+                    apply(pace) { $0.turned(to: seconds) }
                 }
                 .transition(.opacity)
-            }
-            if isOpen, current == nil {
-                Text("Use minutes and seconds, like \(example).")
+                Text("Pick a pace between \(OBFormat.mmss(e.range.lowerBound)) and \(OBFormat.mmss(e.range.upperBound)) \(unit).")
                     .font(BLFont.caption)
-                    .foregroundStyle(BL.warning)
+                    .foregroundStyle(BL.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, textInset)
+                    .transition(.opacity)
             }
+        }
+    }
+
+    @ViewBuilder private func paceButtons(_ pace: Pace, _ e: PaceEntry, label: String, unit: String) -> some View {
+        let current = e.value
+        Button {
+            apply(pace) { $0.toggle() }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: BL.Space.xs) {
+                Text(current.map { OBFormat.mmss($0) } ?? (e.isOpen ? "Close" : "Enter my pace"))
+                    .font(BLFont.rowNumeral)
+                if current != nil { Text(unit).font(BLFont.unit) }
+            }
+        }
+        .buttonStyle(SecondaryButtonStyle(compact: true))
+        .accessibilityLabel(current.map { "\(label), \(OBFormat.mmss($0)) \(unit)" } ?? "\(label), estimated for now")
+        .accessibilityHint(e.isOpen ? "Closes the wheels" : "Opens wheels for minutes and seconds")
+        if current != nil {
+            Button("Use an estimate") { apply(pace) { $0.useEstimate() } }
+                .buttonStyle(LinkButtonStyle(chevron: false))
+                .padding(.leading, BL.Space.s)
+        } else if e.isOpen {
+            // The wheels open on a likely pace. It is only kept when the athlete says so.
+            Button("Use \(OBFormat.mmss(e.wheelSeconds))") { apply(pace) { $0.useShown() } }
+                .buttonStyle(SecondaryButtonStyle(compact: true))
+                .accessibilityLabel("Use this pace, \(OBFormat.mmss(e.wheelSeconds)) \(unit)")
         }
     }
 
@@ -216,7 +235,9 @@ struct OnboardingNumbersStep: View {
                         .keyboardType(.numberPad)
                         .focused($wattsFocused)
                         .multilineTextAlignment(.center)
-                        .frame(width: 96, height: 44)
+                        .padding(.horizontal, BL.Space.l)
+                        .frame(minWidth: wattsWidth, minHeight: 44)
+                        .fixedSize(horizontal: true, vertical: false)
                         .background(BL.controlFill, in: Capsule())
                         .accessibilityLabel("Bike power in watts")
                     Text("watts").font(BLFont.unit).foregroundStyle(BL.textSecondary)
@@ -244,17 +265,57 @@ struct OnboardingNumbersStep: View {
     }
 }
 
-/// Two system wheels, minutes and seconds. Every turn is reported as "m:ss" text.
+/// One pace row of the effort numbers sheet as a value: what is kept, whether the wheels are open, and the rules
+/// for each tap. Opening the wheels shows a likely pace and keeps nothing.
+struct PaceEntry: Equatable {
+    /// The athlete's own pace in seconds, or nil while it is an estimate.
+    var value: Double?
+    var isOpen = false
+    let range: ClosedRange<Double>
+    /// Where the wheels stand when there is no pace yet.
+    let start: Double
+
+    /// What the wheels show.
+    var wheelSeconds: Double { value ?? start }
+
+    /// Opens or closes the wheels. Never changes the pace.
+    mutating func toggle() { isOpen.toggle() }
+
+    /// A wheel was turned: the pace is the athlete's, held inside the range.
+    mutating func turned(to seconds: Double) { value = Self.clamp(seconds, to: range) }
+
+    /// "Use this pace": keeps what the wheels show and closes them.
+    mutating func useShown() {
+        value = Self.clamp(wheelSeconds, to: range)
+        isOpen = false
+    }
+
+    /// Back to an estimate.
+    mutating func useEstimate() {
+        value = nil
+        isOpen = false
+    }
+
+    static func clamp(_ seconds: Double, to range: ClosedRange<Double>) -> Double {
+        min(max(seconds.rounded(), range.lowerBound), range.upperBound)
+    }
+}
+
+/// Two system wheels, minutes and seconds. Every turn is reported in seconds, and a turn that lands outside the
+/// range is brought back to its nearest end, so a pace the plan cannot use is never left showing.
 private struct PaceWheels: View {
     @State private var minutes: Int
     @State private var seconds: Int
+    private let range: ClosedRange<Double>
     private let minuteRange: ClosedRange<Int>
-    private let onChange: (String) -> Void
+    private let onChange: (Double) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(seconds total: Double, range: ClosedRange<Double>, onChange: @escaping (String) -> Void) {
-        let whole = Int(total.rounded())
+    init(seconds total: Double, range: ClosedRange<Double>, onChange: @escaping (Double) -> Void) {
+        let whole = Int(PaceEntry.clamp(total, to: range))
         _minutes = State(initialValue: whole / 60)
         _seconds = State(initialValue: whole % 60)
+        self.range = range
         minuteRange = Int(range.lowerBound) / 60...Int(range.upperBound) / 60
         self.onChange = onChange
     }
@@ -275,7 +336,17 @@ private struct PaceWheels: View {
     }
 
     private func report() {
-        onChange("\(minutes):" + String(format: "%02d", seconds))
+        let asked = Double(minutes * 60 + seconds)
+        let kept = PaceEntry.clamp(asked, to: range)
+        if kept != asked {
+            // The wheels settle on the nearest pace the plan accepts; that change reports itself.
+            withAnimation(Motion(reduce: reduceMotion).quick) {
+                minutes = Int(kept) / 60
+                seconds = Int(kept) % 60
+            }
+            return
+        }
+        onChange(kept)
     }
 }
 

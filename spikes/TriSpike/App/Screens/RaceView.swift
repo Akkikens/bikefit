@@ -153,7 +153,7 @@ struct RaceView: View {
     private var finishLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: BL.Space.s) {
             Text("Finish about").font(BLFont.label).foregroundStyle(BL.onPlateSecondary)
-            Text(duration(predicted)).font(BLFont.numeralM).foregroundStyle(BL.onPlate)
+            Text(duration(predicted).unbroken).font(BLFont.numeralM).foregroundStyle(BL.onPlate)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Finish about \(duration(predicted))")
@@ -174,7 +174,6 @@ struct RaceView: View {
             }
             .font(BLFont.caption)
             .foregroundStyle(BL.textSecondary)
-            .padding(.horizontal, BL.Space.rowH)
             .padding(.top, BL.Space.xs)
         }
     }
@@ -384,7 +383,8 @@ struct RaceView: View {
                             .foregroundStyle(BL.textPrimary)
                             .frame(width: glyphWidth)
                             .accessibilityHidden(true)
-                        Text(next.text).font(BLFont.headline).foregroundStyle(BL.textPrimary)
+                        // Reading text in the reading weight; only the clock times stand out.
+                        Text(Self.timesEmphasised(next.text)).font(BLFont.body).foregroundStyle(BL.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine)
@@ -402,27 +402,41 @@ struct RaceView: View {
         shareSection
     }
 
-    /// How long until the start, as large as the plate allows, and the one line of logistics.
+    /// The clock times in a sentence ("4:00 am") in the semibold weight, the rest as it is.
+    static func timesEmphasised(_ text: String) -> AttributedString {
+        var out = AttributedString(text)
+        guard let pattern = try? Regex("[0-9]{1,2}:[0-9]{2}(\u{00A0}| )?(am|pm|AM|PM)?") else { return out }
+        for match in text.matches(of: pattern) {
+            guard let range = Range(match.range, in: out) else { continue }
+            out[range].font = BLFont.bodyEmphasis
+        }
+        return out
+    }
+
+    /// How long until the start, as large as the plate allows, and the one line of logistics. The start time is
+    /// said once; the size comes from the width and the length of the time, so "11 h 35 min" fits like "1 h 35 min".
     private func morningPlate(minutes: Int) -> some View {
         let left = duration(TimeInterval(minutes * 60))
+        // The compressed heavy face is about 0.42 of its size wide per character.
+        let fitted = plateWidth / (CGFloat(max(4, left.count)) * 0.42)
         return Plate {
             VStack(alignment: .leading, spacing: BL.Space.xs) {
-                Text(left)
-                    .font(BLFont.clock(min(120, max(44, plateWidth / 3.4))))
+                Text(left.unbroken)
+                    .font(BLFont.clock(min(120, max(44, fitted))))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(BL.onPlate)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { plateWidth = $0 }
-                Text("until your \(Demo.raceStartLabel) start").font(BLFont.heading).foregroundStyle(BL.onPlateSecondary)
+                Text("until your \(Demo.raceStartLabel.unbroken) start").font(BLFont.heading).foregroundStyle(BL.onPlateSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Race starts \(Demo.raceStartLabel). Wake up at \(Demo.raceWakeLabel).")
+                Text("Wake up at \(Demo.raceWakeLabel.unbroken).")
                     .font(BLFont.secondary).foregroundStyle(BL.onPlateSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, BL.Space.s)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(left) until your \(Demo.raceStartLabel) start. Race starts \(Demo.raceStartLabel). Wake up at \(Demo.raceWakeLabel).")
+            .accessibilityLabel("\(left) until your \(Demo.raceStartLabel) start. Wake up at \(Demo.raceWakeLabel).")
             .accessibilityAddTraits(.updatesFrequently)
         }
     }
@@ -596,7 +610,6 @@ private struct FuelingGroup: View {
             Text(Demo.raceModel.stomachLine)
                 .font(BLFont.caption).foregroundStyle(BL.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, BL.Space.rowH)
                 .padding(.top, BL.Space.xs)
         }
     }

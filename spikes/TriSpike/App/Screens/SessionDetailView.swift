@@ -328,12 +328,14 @@ struct SessionActions: View {
         }
     }
 
-    /// Start takes the width, Mark done hugs its words. They stack when the row is too narrow or the text very large.
+    /// Start takes the width, Mark done hugs its words at the same height. They stack when the row is too narrow.
+    /// At the largest text sizes a pinned bar keeps to the way to start, so it never covers the page; Mark done
+    /// is in the menu at the top of the screen.
     @ViewBuilder private func row(prominent: Bool) -> some View {
         if type.isAccessibilitySize {
             VStack(spacing: BL.Space.m) {
                 start(prominent: prominent)
-                if canMarkDone { markDone(compact: false) }
+                if canMarkDone, !inBar { markDone(compact: false) }
             }
         } else {
             ViewThatFits(in: .horizontal) {
@@ -362,7 +364,7 @@ struct SessionActions: View {
 
     private func markDone(compact: Bool) -> some View {
         Button("Mark done", action: onMarkDone)
-            .buttonStyle(SecondaryButtonStyle(compact: compact))
+            .buttonStyle(SecondaryButtonStyle(beside: compact))
             .accessibilityHint("Marks this session done at its planned \(session.minutes) minutes")
     }
 }

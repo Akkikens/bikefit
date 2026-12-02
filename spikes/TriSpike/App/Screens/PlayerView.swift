@@ -486,7 +486,8 @@ struct PlayerView: View {
                         .opacity(dim)
                         .accessibilityHint(c.coaching)
                     if let t = c.target {
-                        PlayerTarget(raw: t, ink: c.sport.playerInk, size: min(targetSize, 56))
+                        // Numerals and targets are never sport-coloured; the sport is the glyph and the chart.
+                        PlayerTarget(raw: t, ink: BL.Player.textPrimary, size: min(targetSize, 56))
                             .opacity(dimSecondary)
                     }
                     if let rep = repLabel(at: index) {
@@ -731,14 +732,10 @@ private struct PlayerTarget: View {
     }
 }
 
-/// Liquid Glass on iOS 26, solid elevated surface on iOS 18.
+/// The control tray: a flat raised surface on the black, the same on every system version. No glass.
 private struct PlateBackground: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
-            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: BL.Radius.plate, style: .continuous))
-        } else {
-            content.background(BL.Player.plate, in: RoundedRectangle(cornerRadius: BL.Radius.plate, style: .continuous))
-        }
+        content.background(BL.Player.plate, in: RoundedRectangle(cornerRadius: BL.Radius.plate, style: .continuous))
     }
 }
 

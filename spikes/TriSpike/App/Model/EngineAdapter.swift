@@ -545,7 +545,7 @@ enum EngineBuilder {
         }
         let raceDate = cal.startOfDay(for: d.raceDate)
         if raceDate < today {
-            return PlanResult(plan: basePlan(from: blockStart), problem: "Your race date has passed. Choose Change your answers under Learn and setup to add a new date.")
+            return PlanResult(plan: basePlan(from: blockStart), problem: "Your race date has passed. Choose Change all answers on the You tab to add a new date.")
         }
         do {
             let plan = try kit.makePlan(
@@ -842,7 +842,7 @@ enum EngineBuilder {
         let entries = kit.raceWindow(for: details, calendar: cal)
         let timeline: [Demo.TimelineItem] = entries.map { e in
             Demo.TimelineItem(daysBefore: e.tMinusDays == 0 ? nil : e.tMinusDays, symbol: symbol(e.kind),
-                              text: PlainCopy.sanitize(e.text), done: e.tMinusDays > daysToRace && !d.noRaceYet)
+                              text: clockStyle(PlainCopy.sanitize(e.text)), done: e.tMinusDays > daysToRace && !d.noRaceYet)
         }
         let wake = entries.first { $0.kind == .wakeUp }?.minutesAfterMidnight ?? DefaultRaceWindow().wakeUpMinutes(for: details)
         let fuelRows: [RaceModel.Fuel] = fuel.map { f in
@@ -859,6 +859,13 @@ enum EngineBuilder {
         return RaceModel(
             legs: legs, startMinutes: defaultStartMinutes, wakeMinutes: wake, timeline: timeline, fueling: fuelRows,
             caveat: card.caveat, stomachLine: fuel.first?.stomachLine ?? RaceWindowCopy.stomachLine, typicalLegs: typical)
+    }
+
+    /// Clock times the way the rest of the app writes them: "4:00 am", not "4:00 AM", held together so a line
+    /// never ends between the time and its am or pm.
+    static func clockStyle(_ text: String) -> String {
+        guard let pattern = try? Regex("([0-9]{1,2}:[0-9]{2}) (AM|PM)") else { return text }
+        return text.replacing(pattern) { match in String(text[match.range]).lowercased().unbroken }
     }
 
     static func symbol(_ k: RaceWindowEntryKind) -> String {

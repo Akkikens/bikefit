@@ -159,7 +159,8 @@ struct OBDayChips: View {
         let can = enabled.contains(day)
         return Button { onTap(day) } label: {
             Text(OBDays.short(day))
-                .font(BLFont.secondary.weight(.semibold))
+                // Chosen is said twice: the fill, and a heavier word.
+                .font(BLFont.secondary.weight(on ? .bold : .regular))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .foregroundStyle(on ? BL.onAccent : BL.textPrimary)

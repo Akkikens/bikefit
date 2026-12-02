@@ -27,7 +27,7 @@ struct OnboardingDevicesStep: View {
                         OBNote(setup.canSendToWatch
                                ? "Each session will have a Send to watch button."
                                : "Sessions are followed on your phone, so there is no Send to watch button.")
-                        OBNote("Pick everything you wear while you train. It decides how sessions reach you and where your sleep and heart data can come from. You can change it later under Learn and setup.")
+                        OBNote("Pick everything you wear while you train. It decides how sessions reach you and where your sleep and heart data can come from. You can change it later on the You tab.")
                         HStack(alignment: .firstTextBaseline, spacing: BL.Space.s) {
                             BetaBadge()
                             OBNote("Coming soon: a direct connection.")

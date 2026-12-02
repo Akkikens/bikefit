@@ -558,10 +558,6 @@ struct Motion {
     static let stagger: [Double] = [0, 0.06, 0.11, 0.15]
     /// How far a moment's elements rise as they arrive.
     static let rise: CGFloat = 12
-
-    /// From before the redesign: the given animation, or none under Reduce Motion.
-    @available(*, deprecated, message: "Use a Motion token: quick, layout, page, moment, draw")
-    func animation(_ a: Animation) -> Animation? { reduce ? nil : a }
 }
 
 extension View {

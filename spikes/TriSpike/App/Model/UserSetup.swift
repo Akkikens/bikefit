@@ -252,7 +252,20 @@ final class UserSetup: ObservableObject {
         } else {
             data = SetupData()
         }
+        // Screenshot runs: -shotDevices oura draws the app as if those devices were chosen. The saved devices are
+        // kept aside and written back by every save, so the next ordinary launch has the real answers again.
+        // A Release build never reads it.
+        if let list = LaunchArgs.value("-shotDevices") {
+            let chosen = LaunchConfig.devices(fromList: list)
+            if !chosen.isEmpty {
+                devicesBehindShot = data.devices
+                data.devices = DeviceSelection.normalized(chosen)
+            }
+        }
     }
+
+    /// The saved devices while `-shotDevices` shows others. Nil in every ordinary launch.
+    private var devicesBehindShot: Set<DeviceChoice>?
 
     var hasOnboarded: Bool { data.hasOnboarded }
     var devices: Set<DeviceChoice> { data.devices }
@@ -267,7 +280,9 @@ final class UserSetup: ObservableObject {
     func reset() { data = SetupData() }
 
     private func save() {
-        guard let raw = try? JSONEncoder().encode(data) else { return }
+        var kept = data
+        if let real = devicesBehindShot { kept.devices = real }
+        guard let raw = try? JSONEncoder().encode(kept) else { return }
         UserDefaults.standard.set(raw, forKey: key)
     }
 }

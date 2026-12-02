@@ -77,7 +77,7 @@ struct OnboardingStartStep: View {
         @ScaledMetric(relativeTo: .subheadline) private var twoLines: CGFloat = 40
 
         private var text: String {
-            guard point.anyAnswered else { return "Answer the questions above, or skip. Without them the plan follows the experience you picked." }
+            guard point.anyAnswered else { return "Answer any of the questions above. Without an answer the plan follows the experience you picked." }
             return point.headline + "."
         }
 

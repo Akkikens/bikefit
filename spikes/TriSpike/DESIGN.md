@@ -232,17 +232,17 @@ System faces only. Every size is a Dynamic Type style or a `ScaledMetric` tied t
 
 **Week.** Large title is the week ("Week 1 of 13"), with earlier and later chevrons and an overflow menu in the navigation bar, and a horizontal swipe between weeks. One progress sentence, a slim plate with the season band, then the seven days immediately as ruled rows. No week strip, no key, no totals grid.
 
-**Race.** Far out: the plate holds the countdown and the race-day chart with the predicted finish. Legs are a ruled table. The guide is a prominent row. Timeline, checklists and fueling are pushed rows until race week, then open inline. Race morning: the plate shows the time remaining until the start, then the next thing to do, then the checklist. After the start time: a calm state with the targets.
+**Race.** Far out: the plate holds the countdown and the race-day chart with the predicted finish. Legs are a ruled table. The guide is a prominent row. Timeline, checklists and fueling are pushed rows until race week, then open inline. Race morning: the plate shows the time remaining until the start (said once) and the wake time, then the next thing to do in reading weight with its clock times semibold, then the checklist. Clock times are written "4:00 am" everywhere. A ticked checklist item and a done timeline item are both `success`. After the start time: a calm state with the targets.
 
-**Onboarding.** An uncounted welcome with the product drawn on a plate, then five counted steps: Your race, Your week, Where you start, Your devices, Your plan. One thin progress band, a back chevron, a full-width primary button. Grouped rows with checkmarks and system controls. The plan step is the payoff: the plate with the race, the weeks and the first week drawn as charts; then phases, the reasoning behind a disclosure, effort numbers as one row, and the safety note verbatim above "I understand, start training".
+**Onboarding.** An uncounted welcome with the product drawn on a plate, then five counted steps: Your race, Your week, Where you start, Your devices, Your plan. One thin progress band, a back chevron, a full-width primary button. Grouped rows with checkmarks and system controls. The plan step is the payoff: the plate with the race, the weeks and the first week drawn as charts; then the plan's size in one sentence, phases, the reasoning behind a disclosure, effort numbers as one row, and the safety note verbatim at the end. The button reads "Read the safety note" and brings the note on screen; it becomes "I understand, start training" only once the end of the note has been shown, so the acknowledgement is never taken for a note that was off screen.
 
 **You** (the fourth tab, formerly Learn). A real inset grouped list: Plan (each answer shows its value and opens its own editor), Appearance (three live tiles), Connections, Learn (glossary and reading pages), Privacy and support, and a last section alone with the two destructive actions.
 
-**Player.** True black. Tier 1: the clock, as large as the width allows. Tier 2: step name, target and rep count. Tier 3: next step and a thin chart strip. One large pause button. Paused is unmistakable.
+**Player.** True black. Tier 1: the clock, as large as the width allows. Tier 2: step name, target and rep count. Tier 3: next step and a thin chart strip. One large pause button. Paused is unmistakable. The target is primary ink like every other numeral; sport colour stays on the glyph and the chart. The control tray is a flat raised surface, not glass. The pause and skip glyphs are fixed sizes inside fixed 88 and 56 pt discs: they are controls read at arm's length, not text.
 
 ## Elevation & Depth
 
-Flat. Three levels separated by value, not shadow: canvas, group, plate. No drop shadows, no glass used as decoration, no gradients. System bar materials appear where the system puts them (navigation bar on scroll, tab bar, the pinned action bar uses `.bar`). Sheets use the system sheet with `surfaceElevated`.
+Flat. Three levels separated by value, not shadow: canvas, group, plate. No drop shadows, no glass used as decoration, no gradients. System bar materials appear where the system puts them (navigation bar on scroll, tab bar). The pinned action bar is the flat canvas with a hairline on top, so the page ends cleanly at it. Sheets use the system sheet with `surfaceElevated`.
 
 ### Named rules
 
@@ -266,7 +266,7 @@ All in `App/Design/Components.swift` unless noted.
 ### Buttons
 
 - **`PrimaryButtonStyle`**: capsule, `accent` fill, `onAccent` label in `bodyEmphasis`, full width, min height 52. One per screen region.
-- **`SecondaryButtonStyle`**: the same capsule with `controlFill` and `textPrimary` label. No outline. `compact: true` gives 44 pt height and hugging width.
+- **`SecondaryButtonStyle`**: the same capsule with `controlFill` and `textPrimary` label. No outline. `compact: true` gives 44 pt height and hugging width; `beside: true` hugs at the full 52 pt for a secondary that shares a row with the primary.
 - **`LinkButtonStyle`**: `textPrimary` semibold with a trailing small chevron, or underlined when inline in a sentence. 44 pt tap height without changing layout.
 - Destructive actions are plain rows or text in `BL.destructive`, always behind a confirmation.
 - Press: `PressFeel` sinks to 0.97 and dims; no haptic by default. `CardPressStyle` (0.985 scale, 4 percent ink overlay) for tappable plates and rows.
@@ -282,7 +282,7 @@ All in `App/Design/Components.swift` unless noted.
 - **`ValueRow`**: optional glyph, title, trailing value, chevron. 44 pt minimum.
 - **`ChoiceRow`**: title, optional detail, trailing `checkmark.circle.fill` in `accent` when selected, `circle` in secondary when not. The mark is always present and cross-fades.
 - **`ChecklistRow`**: unchanged behaviour; 12 pt vertical padding so two-line text never touches a divider.
-- Settings-shaped screens (You, Connections, glossary list, privacy) use a real `List(.insetGrouped)` with `scrollContentBackground(.hidden)` over `background` and `listRowBackground(BL.surface)`.
+- Settings-shaped screens (You, Connections, glossary list, privacy) use a real `List(.insetGrouped)` with `scrollContentBackground(.hidden)` over `background` and `listRowBackground(BL.surface)`. The list keeps the system's own side margins; do not add `contentMargins` to it, which drops the side safe area.
 
 ### Section heading
 
@@ -294,11 +294,11 @@ All in `App/Design/Components.swift` unless noted.
 
 ### Readout
 
-`Readout`: value in `numeralM` (or `numeralL` for the headline), unit in `unit`, label beneath in `label`. An estimated value shows the glossary link "estimate" in secondary ink, never in warning orange.
+`Readout`: value in `numeralM` (or `numeralL` for the headline), unit in `unit`, label beneath in `label`. An estimated value says "estimate" in secondary ink, never in warning orange. One link per readout: when the label is a glossary term the label is the link and "estimate" is plain text beside it; otherwise "estimate" is the link.
 
 ### Glossary term
 
-`JargonText`: the term with a dotted underline, no info glyph. The tap area is 44 pt through `contentShape`, the layout height is the text height. One presentation everywhere: the glossary sheet (medium then large detent, drag indicator, no navigation bar) with the term as `title`, the short line as `body`, the explanation as `body`, and "See all words".
+`JargonText`: the term with a dotted underline, no info glyph. The tap area is 44 pt through `contentShape`, the layout height is the text height. One presentation everywhere: the glossary sheet (medium then large detent, drag indicator, a bar that holds only Done, the `surfaceElevated` ground) with the term as `title`, the short line as `body`, the explanation as `body`, and "See all words".
 
 ### Week strip (Today only)
 
@@ -306,18 +306,18 @@ Seven equal cells about 92 pt tall: weekday in `weekday`, the date numeral in a 
 
 ### Season band
 
-`SeasonBand`: one 14 pt segment per week with 2 pt gaps and 6 pt gaps between phases. Past weeks `onPlate`, the current week `signal`, future weeks `onPlateSecondary`. A test week has a 4 pt dot above its segment; a recovery week is drawn at 60 percent height. It lives on a plate. Tapping it opens the phase sheet (the four phases, their lengths and plain lines, each name a glossary term).
+`SeasonBand`: one 14 pt segment per week with 2 pt gaps and 6 pt gaps between phases. Past weeks `onPlate`, the current week `signal`, future weeks `onPlateSecondary`. A test week has a 4 pt dot above its segment; a recovery week is drawn at 60 percent height. Each phase is named under its first week in `label` (the phase you are in bright, the rest quiet), and a one line key names the dot and the short block when the plan has them. It lives on a plate. Tapping it opens the phase sheet (the four phases, their lengths and plain lines, each name a glossary term).
 
 ### Chart (`ProfileView`, `App/Design/ProfileView.swift`)
 
-Unchanged in meaning: width is time, height is effort, colour is sport, never text inside blocks. Solid fills only. In the player the remaining blocks are clearly dimmer than done and current, the current block is full brightness, and the playhead is a 4 pt line in `signal`. The legend names its entries from the step names and appears only in Session detail.
+Unchanged in meaning: width is time, height is effort, colour is sport, never text inside blocks. Solid fills only. The tallest block of a session stands at least three quarters of the chart height (relative heights inside the session are kept, and a hard session is still taller than an easy one), the frame ends at the tallest block, and the repeat bracket sits directly on the bars it spans, so there is no empty band inside a plate. In the player the remaining blocks are clearly dimmer than done and current, the current block is full brightness, and the playhead is a 4 pt line in `signal`. The legend names its entries from the step names and appears only in Session detail.
 
 ### Navigation
 
 - `TabView` with four tabs: Today (`calendar.day.timeline.left`), Week (`calendar`), Race (`flag.checkered`), You (`person.crop.circle`).
 - Every tab root is a `NavigationStack` with a visible navigation bar, `.navigationTitle` and large display mode. Pushed screens are inline.
 - `BLNavigation.apply()` sets the large title font to `screenTitle` through `UINavigationBarAppearance`. If a system version ignores the font, the standard large title is acceptable; titles are never hand-drawn.
-- `PinnedActionBar`: `safeAreaInset(edge: .bottom)` with the `.bar` material and a top hairline.
+- `PinnedActionBar`: `safeAreaInset(edge: .bottom)` on the flat canvas (`background`) with a top hairline. A secondary beside the primary in the bar is the same 52 pt tall (`SecondaryButtonStyle(beside: true)`). At accessibility text sizes the bar holds the primary action only.
 
 ### Iconography
 

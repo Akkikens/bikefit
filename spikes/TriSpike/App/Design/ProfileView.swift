@@ -32,7 +32,7 @@ struct ProfileView: View {
         Canvas { ctx, size in
             draw(&ctx, size: size)
         }
-        .frame(height: height + (ruler ? rulerBand : 0) + (showRepeats ? repeatBand : 0) + headroom)
+        .frame(height: chartHeight + (ruler ? rulerBand : 0) + (showRepeats ? repeatBand : 0) + headroom)
         .accessibilityElement()
         .accessibilityLabel(accessibilitySummary)
     }
@@ -101,10 +101,29 @@ struct ProfileView: View {
         switch s { case .run: return 0.45; case .bike: return 0.55; case .swim: return 0.60 }
     }
 
-    private func blockHeight(_ level: Int) -> CGFloat {
-        let table: [CGFloat] = [0.30, 0.475, 0.65, 0.825, 1.0]
-        return height * table[max(0, min(4, level - 1))]
+    /// Effort as a share of the full height, level 1 to 5.
+    private static let levelShare: [CGFloat] = [0.30, 0.475, 0.65, 0.825, 1.0]
+    /// The tallest block of a session stands at least this share of the height, so an easy session still reads as
+    /// a chart and not a low strip. Relative heights inside the session are kept, and a hard session is still taller.
+    private static let peakFloor: CGFloat = 0.75
+
+    private static func share(_ level: Int) -> CGFloat { levelShare[max(0, min(4, level - 1))] }
+
+    /// The tallest drawn block as a share of the height, before the floor.
+    private var rawPeak: CGFloat {
+        drawnSteps.filter { !isGap($0) }.map { Self.share($0.level) }.max() ?? 1
     }
+    /// The tallest drawn block as a share of the height.
+    private var peak: CGFloat { max(Self.peakFloor, rawPeak) }
+    /// How much every block is stretched to bring the tallest one up to the floor.
+    private var lift: CGFloat { peak / rawPeak }
+
+    /// The room the blocks take. The frame ends at the tallest block, so nothing empty is kept above an easy
+    /// session and the repeat bracket sits just over its bars. The player keeps the full height so its strip
+    /// never changes size.
+    private var chartHeight: CGFloat { isPlayer ? height : height * peak }
+
+    private func blockHeight(_ level: Int) -> CGFloat { height * Self.share(level) * lift }
 
     // MARK: Drawing
 
@@ -112,7 +131,7 @@ struct ProfileView: View {
         let list = drawnSteps
         let total = max(1, list.reduce(0) { $0 + $1.seconds })
         let top: CGFloat = (showRepeats ? repeatBand : 0) + headroom
-        let baseline = top + height
+        let baseline = top + chartHeight
         let gap: CGFloat = 1.5
         let available = size.width - gap * CGFloat(max(0, list.count - 1))
         guard available > 0 else { return }
@@ -148,14 +167,15 @@ struct ProfileView: View {
 
         var x: CGFloat = 0
         var spans: [(start: CGFloat, end: CGFloat)] = []
-        var groupSpans: [Int: (start: CGFloat, end: CGFloat, count: Int)] = [:]
+        var groupSpans: [Int: (start: CGFloat, end: CGFloat, count: Int, tallest: CGFloat)] = [:]
         for (i, step) in list.enumerated() {
             let w = widths[i]
             spans.append((x, x + w))
 
             if let g = step.group {
-                let span = groupSpans[g] ?? (x, x + w, step.repeatCount ?? 0)
-                groupSpans[g] = (span.start, x + w, max(span.count, step.repeatCount ?? 0))
+                let span = groupSpans[g] ?? (x, x + w, step.repeatCount ?? 0, 0)
+                let tall = isGap(step) ? 0 : blockHeight(step.level) + (i == playerIndex ? Self.currentLift : 0)
+                groupSpans[g] = (span.start, x + w, max(span.count, step.repeatCount ?? 0), max(span.tallest, tall))
             }
 
             // Swim rests are gaps: no block in any mode, but they keep width, extend the bracket and count as progress.
@@ -211,7 +231,7 @@ struct ProfileView: View {
         base.addLine(to: CGPoint(x: size.width, y: baseline + 0.25))
         ctx.stroke(base, with: .color(onBlack ? BL.Player.textSecondary.opacity(0.6) : BL.separator), lineWidth: 0.5)
 
-        // Repeat brackets with small caps count, centered in the (scaled) repeat band.
+        // Repeat brackets with their count, in a band that sits directly on the tallest bar they span.
         if showRepeats {
             for (_, span) in groupSpans where span.count > 1 {
                 // Bracket with a gap around the label, so the count never sits on the line.
@@ -219,7 +239,7 @@ struct ProfileView: View {
                 let label = ctx.resolve(Text("\(span.count) times").font(BLFont.label).foregroundStyle(ink))
                 let labelSize = label.measure(in: CGSize(width: 200, height: repeatBand))
                 let mid = (span.start + span.end) / 2
-                let y: CGFloat = headroom + repeatBand / 2
+                let y: CGFloat = max(repeatBand / 2, baseline - span.tallest - repeatBand / 2)
                 let leg: CGFloat = min(5, repeatBand * 0.28)
                 let gapHalf = labelSize.width / 2 + 4
                 var b = Path()

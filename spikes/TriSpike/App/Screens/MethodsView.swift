@@ -128,7 +128,8 @@ extension View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(BL.background.ignoresSafeArea())
-            .contentMargins(.horizontal, BL.Space.gutter, for: .scrollContent)
+            // The list keeps the system's own side margins (20 pt on an iPhone, and the safe area where a device
+            // has one at the side), so a group and its dividers end on the same edge as the groups on scroll screens.
             .listSectionSpacing(BL.Space.sectionGap)
     }
 
@@ -236,12 +237,18 @@ struct MethodsView: View {
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
                 ScrollMemory.shared.note("learn", offset: y)
             }
-            .onAppear {
-                // A new look rebuilds the shell: the list comes back with the looks still on screen.
-                if let y = ScrollMemory.shared.take("learn"), y > 0 {
-                    proxy.scrollTo(Anchor.appearance, anchor: .center)
-                } else if let y = ShotScroll.requested {
-                    proxy.scrollTo(y < 800 ? Anchor.learn : Anchor.end, anchor: y < 800 ? .top : .bottom)
+            .task {
+                // A new look rebuilds the shell: the list comes back with the looks still on screen. The scroll
+                // waits for the navigation bar, so the large title collapses instead of standing over the rows.
+                let held = ScrollMemory.shared.take("learn") ?? 0
+                guard held > 0 || ShotScroll.requested != nil else { return }
+                await ScrollMemory.settle()
+                withAnimation(ScrollMemory.glide) {
+                    if held > 0 {
+                        proxy.scrollTo(Anchor.appearance, anchor: .center)
+                    } else if let y = ShotScroll.requested {
+                        proxy.scrollTo(y < 800 ? Anchor.learn : Anchor.end, anchor: y < 800 ? .top : .bottom)
+                    }
                 }
             }
             }

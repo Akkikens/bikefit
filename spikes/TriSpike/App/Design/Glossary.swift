@@ -153,10 +153,12 @@ struct JargonText: View {
     }
 }
 
-/// One term explained: the term, one short line, then the longer explanation, all in reading ink. No navigation
-/// bar; the sheet opens at half height and can be pulled up. "See all words" opens the whole glossary inside it.
+/// One term explained: the term, one short line, then the longer explanation, all in reading ink. The bar holds
+/// only Done, so there is always a visible way out beside the drag. The sheet opens at half height and can be
+/// pulled up. "See all words" opens the whole glossary inside it.
 struct GlossarySheet: View {
     var term: Term
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -172,14 +174,22 @@ struct GlossarySheet: View {
                         .padding(.top, BL.Space.s)
                 }
                 .padding(.horizontal, BL.Space.gutter)
-                .padding(.top, BL.Space.xxl)
+                .padding(.top, BL.Space.xs)
                 .padding(.bottom, BL.Space.xl)
                 .frame(maxWidth: BL.Space.readingWidth, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(BL.background.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
+            // The raised sheet surface, so in dark the sheet stands clear of the dimmed screen behind it.
+            .background(BL.surfaceElevated.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(BL.surfaceElevated, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
+        .tint(BL.textPrimary)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(BL.Radius.sheet)

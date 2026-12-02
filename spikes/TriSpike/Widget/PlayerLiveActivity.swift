@@ -98,7 +98,8 @@ private struct LockScreenView: View {
                     Text(target)
                         .font(.headline)
                         .monospacedDigit()
-                        .foregroundStyle(Ink.ink(state.sportRaw))
+                        // Targets are never sport-coloured; the sport is the glyph and the bar.
+                        .foregroundStyle(Ink.primary)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
                 }
@@ -153,7 +154,7 @@ struct PlayerLiveActivity: Widget {
                         if state.isPaused {
                             Text("Paused").foregroundStyle(Ink.signal)
                         } else if let target = state.target {
-                            Text(target).monospacedDigit().foregroundStyle(Ink.ink(state.sportRaw))
+                            Text(target).monospacedDigit().foregroundStyle(Ink.primary)
                         }
                         Spacer(minLength: 8)
                         if let next = state.nextName {

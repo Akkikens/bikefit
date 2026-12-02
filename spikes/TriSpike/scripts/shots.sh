@@ -25,9 +25,12 @@ shot() { # name, wait seconds, launch args...
 }
 
 for i in 0 1 2 3 4 5; do shot "onboarding-$i" 3 -screenOnboarding $i; done
-shot today 3 -screen today -readinessFixture onTrack
-shot today-below 3 -screen today -readinessFixture below
-shot today-calibrating 3 -screen today -readinessFixture calibrating
+shot onboarding-5-lower 3 -screenOnboarding 5 -shotScroll 4000
+shot today 3 -screen today
+# The readiness line needs a device that supplies sleep and heart data: -shotDevices sets one for the launch only.
+shot today-ontrack 3 -screen today -shotDevices oura -readinessFixture onTrack
+shot today-below 3 -screen today -shotDevices oura -readinessFixture below
+shot today-calibrating 3 -screen today -shotDevices oura -readinessFixture calibrating
 shot detail 3 -screenDetail
 shot week 3 -screen week
 shot race 3 -screen race
@@ -35,7 +38,7 @@ shot race-morning 3 -screen race -raceMorning
 shot learn 3 -screen methods
 shot connections 3 -screenConnections
 shot glossary 3 -screenGlossary ftp
-shot today-lower 3 -screen today -readinessFixture onTrack -shotScroll 520
+shot today-lower 3 -screen today -shotScroll 520
 shot detail-lower 3 -screenDetail -shotScroll 520
 shot week-lower 3 -screen week -shotScroll 520
 shot race-lower 3 -screen race -shotScroll 520

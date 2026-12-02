@@ -154,7 +154,7 @@ enum Coaching {
         case .bike: lines.append("Sip water as you ride. Spin your legs easily instead of pushing a heavy gear.")
         case .run: lines.append("Run so that your breathing stays calm. If it does not, walk until it does.")
         }
-        lines.append("If it feels too hard, slow down. You can also ease the whole week from the Today screen.")
+        lines.append("If it feels too hard, slow down. You can also make the rest of the week easier from the menu on this screen or on the Week tab.")
         return lines
     }
 }

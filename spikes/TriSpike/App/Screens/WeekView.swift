@@ -208,8 +208,7 @@ struct WeekView: View {
             Text(whenLine)
                 .font(BLFont.secondary)
                 .foregroundStyle(BL.textSecondary)
-                .accessibilityAddTraits(.updatesFrequently)
-            Text("\(doneSessions.count) of \(countedSessions.count) sessions, \(time(doneMinutes)) of \(time(plannedMinutes))")
+            Text("\(doneSessions.count) of \(countedSessions.count) sessions, \(time(doneMinutes).unbroken) of \(time(plannedMinutes).unbroken)")
                 .font(BLFont.body.monospacedDigit())
                 .foregroundStyle(BL.textPrimary)
                 .contentTransition(.numericText())
@@ -268,7 +267,11 @@ struct WeekView: View {
                 }
                 SeasonBand()
                 if let note = SeasonPosition.note {
-                    JargonText(term: note.term, label: note.label, font: BLFont.caption, ink: BL.onPlateSecondary)
+                    JargonText(term: note.term, label: note.label, font: BLFont.caption, ink: BL.onPlate)
+                }
+                // What the short block and the dot mean, when the plan has them.
+                if !Demo.recoveryWeeks.isEmpty || !Demo.testWeeks.isEmpty {
+                    SeasonBandNotes(showsTest: !Demo.testWeeks.isEmpty, showsRecovery: !Demo.recoveryWeeks.isEmpty)
                 }
             }
         }
@@ -381,7 +384,6 @@ struct WeekView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(rowLabel(day, s))
         .accessibilityHint("Opens the session")
-        .accessibilityAddTraits(.isLink)
     }
 
     /// The weekday over the day of the month. Today's number sits in the accent circle.

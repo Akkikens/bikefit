@@ -36,7 +36,11 @@ struct ConnectionsView: View {
         }
         .settingsList()
         // Screenshot runs: -shotScroll opens the list at its end.
-        .onAppear { if ShotScroll.requested != nil { proxy.scrollTo("end", anchor: .bottom) } }
+        .task {
+            guard ShotScroll.requested != nil else { return }
+            await ScrollMemory.settle()
+            withAnimation(ScrollMemory.glide) { proxy.scrollTo("end", anchor: .bottom) }
+        }
         }
         .navigationTitle("Connections")
         .navigationBarTitleDisplayMode(.inline)
@@ -71,9 +75,8 @@ struct ConnectionsView: View {
                     row: states[device])
                     .settingsRow()
             }
-        } header: {
-            ListHeading("Devices")
         } footer: {
+            // No heading: the screen is the list of devices, and the bar already says Connections.
             ListFooter("Choosing Just my phone turns the other devices off. Turning off every device goes back to Just my phone.")
         }
     }

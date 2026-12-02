@@ -108,7 +108,7 @@ struct StartingPoint: Equatable {
     /// What the plan will do, in plain words.
     var detail: String {
         if !anyAnswered {
-            return "Answer the questions above, or skip. Without them the plan follows the experience you picked."
+            return "Answer any of the questions above. Without an answer the plan follows the experience you picked."
         }
         if needsGentleStart {
             return "Your plan is easy and steady: no hard efforts, no all out tests, small first weeks, and a lighter week after every second week of training. Up to \(Self.gentleHoursCap) hours a week."

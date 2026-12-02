@@ -40,7 +40,7 @@ struct TodayView: View {
     /// "December 2, week 1 of 13". The weekday is the navigation title.
     private var dateLine: String {
         let week = Demo.weekLabel
-        return Self.dateFormat.string(from: Date()) + ", " + week.prefix(1).lowercased() + week.dropFirst()
+        return Self.dateFormat.string(from: Demo.today) + ", " + week.prefix(1).lowercased() + week.dropFirst()
     }
     /// One name for the session across rebuilds of the plan, for the zoom into Session detail.
     private var plateID: String { session.engineID ?? session.name }
@@ -397,14 +397,12 @@ struct TodayView: View {
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(session.purpose)
-                            .font(BLFont.body)
-                            .foregroundStyle(BL.onPlate)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(type.isAccessibilitySize ? nil : 3)
-                            .fixedSize(horizontal: false, vertical: true)
+                        // At the largest text sizes the purpose would fill the screen, so the chart and the target
+                        // come first and the purpose follows them.
+                        if !type.isAccessibilitySize { purpose }
                         chart
                         if !isDone { plannedReadouts }
+                        if type.isAccessibilitySize { purpose }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -425,6 +423,15 @@ struct TodayView: View {
         .scaleEffect(platePressed && !reduceMotion ? 0.985 : 1)
         .animation(platePressed ? motion.pressIn : motion.pressOut, value: platePressed)
         .matchedTransitionSource(id: plateID, in: zoom)
+    }
+
+    private var purpose: some View {
+        Text(session.purpose)
+            .font(BLFont.body)
+            .foregroundStyle(BL.onPlate)
+            .multilineTextAlignment(.leading)
+            .lineLimit(type.isAccessibilitySize ? nil : 3)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The session as a chart. A finished session draws solid over the structure, revealed from the left once;
