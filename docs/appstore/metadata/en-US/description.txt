@@ -10,7 +10,7 @@ NO WATCH, NO PROBLEM
 The phone player counts you in, then shows a big timer, the current and next step, and speaks each change. When you stop, a summary shows what you did. With the screen locked, each step change still reaches you as a notification and the Lock Screen shows a countdown. Use it on the bike trainer, at the pool, or alongside any tracker you wear. Trained without the phone? Mark the session done with one tap, and Today asks about yesterday if you left it open.
 
 A PLAN THAT ADJUSTS AND SAYS WHY
-Skip a session and it leaves the week's totals without guilt. Say a week feels too hard and the sessions you have left get easier and shorter, and you can undo it. Every change comes with a plain sentence explaining the reason. The rules are simple and open: the Learn tab explains how every range and number is set.
+Skip a session and it leaves the week's totals without guilt. Say a week feels too hard and the sessions you have left get easier and shorter, and you can undo it. Every change comes with a plain sentence explaining the reason. The rules are simple and open: the Learn pages on the You tab explain how every range and number is set.
 
 READINESS FROM YOUR OWN NUMBERS
 With your permission, TriSpike reads sleep, resting heart rate and heart rate variability from Apple Health, including data that Apple Watch and other devices write there, and compares each night with your own usual range. It uses Health data only for training features, never for advertising, and it all stays on your phone. No device? The plan works without it.

@@ -60,4 +60,4 @@ The final rating is computed by Apple from these answers. I could not run Apple'
 - Privacy policy and support URLs are required. Drafts for both are in `site/` and need a host, see README.
 - Notifications: local only (the phone player's step changes), runtime permission, no Info.plist string. They use the default interruption level; no Time Sensitive entitlement is requested.
 - Background modes: audio, used only for spoken step cues in the phone player (reviewer note included). Live Activities: supported (player countdown on the Lock Screen).
-- Data deletion: annex I promises a "Delete everything" button. Built in `PrivacyAndDataView.swift` (Learn tab, Privacy and your data, Delete everything), so the promise holds. It also takes TriSpike's scheduled workouts off the Apple Watch and asks Strava to revoke access when a connection exists. See audit.md.
+- Data deletion: annex I promises a "Delete everything" button. Built in `MethodsView.swift` (Delete everything, at the end of the You tab), so the promise holds. It also takes TriSpike's scheduled workouts off the Apple Watch and asks Strava to revoke access when a connection exists. See audit.md.
