@@ -24,7 +24,8 @@ THEME_ARGS=()
 shot() {  # name, then launch arguments
   local name="$1"; shift
   xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
-  xcrun simctl launch "$UDID" "$BID" -skipOnboarding "${THEME_ARGS[@]}" "$@" >/dev/null
+  # -mutePlayer on every launch: the player frame must never speak or play a sound.
+  xcrun simctl launch "$UDID" "$BID" -skipOnboarding -mutePlayer "${THEME_ARGS[@]}" "$@" >/dev/null
   sleep 4
   xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null
   echo "captured $name"
@@ -42,4 +43,13 @@ shot 07-today-dark   -screen today
 xcrun simctl ui "$UDID" appearance light
 xcrun simctl status_bar "$UDID" clear
 xcrun simctl shutdown "$UDID"
+# App Store Connect rejects screenshots with an alpha channel; simctl writes RGBA, so flatten to RGB.
+python3 -c "
+import sys
+from PIL import Image
+for f in sys.argv[1:]:
+    im = Image.open(f)
+    if im.mode != 'RGB':
+        bg = Image.new('RGB', im.size, (255, 255, 255)); bg.paste(im, mask=im.split()[-1] if im.mode == 'RGBA' else None); bg.save(f)
+" "$OUT"/*.png
 file "$OUT"/*.png | sed 's/^/size: /'

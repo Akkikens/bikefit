@@ -11,7 +11,7 @@ First audited against the tree of early November 2026. Updated 2026-12-01 after 
 | Export compliance prompt on every upload | `ITSAppUsesNonExemptEncryption = false` added. |
 | No listing text, no review notes, no policy pages | Drafts in `metadata/` and `site/`, with `check.py` enforcing limits, banned words, dashes and emails. |
 | Privacy and support section, Delete everything | `App/Screens/PrivacyAndDataView.swift` plus one line in `MethodsView.swift`; tests pass (see below). |
-| Screenshots | Draft frames at 1320 x 2868 in `screenshots/draft/` plus a repeatable `capture.sh`. |
+| Screenshots | Final Voltage frames at 1320 x 2868 in `screenshots/final/` (2026-12-03) plus a repeatable `capture.sh`. |
 
 ## Fixed on 2026-12-01
 
@@ -66,7 +66,7 @@ Method: a clean build and the whole suite with `xcodebuild clean test` on the iP
 3. **Health workout duration with pauses.** Pauses are written as pause and resume events; that the saved workout's duration then leaves them out was not checked against a real Health store (the simulator cannot answer the permission sheet unattended).
 4. **No site host yet.** `site/` is static HTML ready for the Vercel site, but privacy and support URLs are placeholders (`TODO_SITE_URL`), the support contact is `[SUPPORT_EMAIL]` and the policy date is `TODO_DATE`. The real address must not be committed to this public repo, so insert it at deploy time. `TSPrivacyPolicyURL` and `TSSupportURL` in project.yml are empty, so the in-app Support row is hidden until they are set. `python3 check.py --release` fails until all of these are filled.
 5. **Name risk (spec section 14).** No USPTO search and no full App Store browse for "TriSpike" has been run. Fallbacks with zero exact results on 2026-11-06: Taperline, Tricadence. Do this before creating the App Store Connect record, because the name is reserved on creation.
-6. **Theme is undecided, and the draft screenshots are stale.** `docs/design/themes/` compares three looks. The drafts predate Mark done, Skip, Change your answers and the new Send to watch states. Recapture needs a 6.9 inch simulator, which this Mac did not have on 2026-12-01 (only iPhone Duo on iOS 27.1).
+6. ~~**Theme is undecided, and the draft screenshots are stale.**~~ Cleared 2026-12-03: Voltage chosen; the final six frame set is in `screenshots/final/` (1320 x 2868, RGB, iPhone 17 Pro Max simulator on iOS 27.2). See `screenshots.md` for the order and the frames left out.
 7. **Spec gates not evidenced in the repo:** the live test concluding (spec sections 11 and 15), coach or experienced triathlete review of the three template families, 70.3 template status (the description names Half Iron, drop it from the listing if it is cut), and a string scanning unit test across all app strings against the banned list.
 8. **Shipping config check.** Confirm in the release archive that `TSStravaProxyBaseURL` is empty (Data Not Collected and "no network requests" in the review notes both depend on it).
 9. **Device checks only a person can do:** Live Activity on a real phone, VoiceOver and Dynamic Type passes over the new states (done, skipped, sending to watch, the edit setup flow, the player's ready screen and finish panel, the Did you do this card, week browsing, the adjustable hours row), how the press haptics feel, a fresh install through onboarding with Health permission declined, and TestFlight review.

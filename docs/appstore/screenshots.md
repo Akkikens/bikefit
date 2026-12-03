@@ -20,16 +20,19 @@ Lead with what is unique. Captions use the same banned word rules as the listing
 | 3 | 03-session | Every step, with the effort it should feel like |
 | 4 | 02-week | Your week, and your plan to race day |
 | 5 | 05-race | Race week, handled |
-| 6 | 06-connections | Reads recovery data from Apple Health |
-| 7 | 07-today-dark | Light or dark, your choice |
+| 6 | 07-today-dark | Light or dark, your choice |
+
+`06-connections` is captured but not in the store set (see the notes).
 
 Notes:
 
-- Frame 1 should show the Send to watch button only if the capture is made with Apple Watch chosen in setup. The default capture path shows Start on phone. A frame with Send to watch (use the `-tracker` launch argument or the demo setup) is worth adding as frame 2, because every session on the Apple Watch is the headline feature.
+- The listing leads with the phone player (decided 2026-12-03, Send to watch not yet tested on a real watch), so every frame uses the default Just my phone setup and shows Start on phone. Do not add a Send to watch frame until the watch is tested.
+- Every launch passes `-mutePlayer`, so the player frame is captured without voice cues or sounds.
 - Do not show real Health data, names, emails or a real race name. Capture uses demo data only.
 - No competitor logos, no device frames with other brands, no price or comparison claims.
-- Frame 6 is the Connections screen, which names WHOOP, Oura and Garmin as devices whose data arrives through Apple Health. The app has no integration with those services, so the caption must not say "works with" them. If a reviewer could read the frame as a partnership claim, leave frame 6 out of the store set; six frames are enough.
-- The capture script needs a 6.9 inch simulator (iPhone 17 Pro Max or 16 Pro Max). On 2026-12-01 this Mac had only "iPhone Duo" simulators on iOS 27.1, so the final 1320 x 2868 set cannot be recaptured here until that runtime and device are installed. The draft frames predate the Mark done, Skip, Change your answers and Send to watch changes and must be recaptured.
+- `06-connections` is left out of the store set (decided 2026-12-03). The frame shows WHOOP, Oura and Garmin rows with Beta badges and every toggle off, so it says nothing about Apple Health and could be read as a partnership claim. Six frames are enough.
+- The final set in `screenshots/final/` was captured on 2026-12-03 in the Voltage theme on an "iPhone 17 Pro Max" simulator (iOS 27.2), 1320 x 2868, RGB. `capture.sh` flattens the alpha channel, which App Store Connect rejects. `screenshots/draft/` is stale and kept only for comparison.
+- In `04-player` the speaker icon at the top right shows the muted state, because capture passes `-mutePlayer`. To show the speaker on, capture that frame on a device with the sound off, or make `-mutePlayer` silence output without changing the icon.
 - Keep the clock at 9:41 and full battery, as the script does.
 - The first three frames decide most views, so they must read at thumbnail size.
 
