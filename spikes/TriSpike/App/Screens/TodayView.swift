@@ -430,7 +430,8 @@ struct TodayView: View {
             .font(BLFont.body)
             .foregroundStyle(BL.onPlate)
             .multilineTextAlignment(.leading)
-            .lineLimit(type.isAccessibilitySize ? nil : 3)
+            // Two lines on the plate; the whole purpose is in the session, one tap away.
+            .lineLimit(type.isAccessibilitySize ? nil : 2)
             .fixedSize(horizontal: false, vertical: true)
     }
 

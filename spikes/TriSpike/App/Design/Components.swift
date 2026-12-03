@@ -500,6 +500,10 @@ struct SecondaryButtonStyle: ButtonStyle {
         let tall: Bool
         @Environment(\.onPlate) private var onPlate
         @Environment(\.colorSchemeContrast) private var contrast
+        @Environment(\.colorScheme) private var scheme
+        /// In dark, a grey fill on the canvas is the plate's own value, so the button would read as a second
+        /// small plate. There it is an outline instead, and the plate stays the only filled surface.
+        private var outlined: Bool { !onPlate && scheme == .dark }
         var body: some View {
             configuration.label
                 .font(BLFont.bodyEmphasis)
@@ -508,9 +512,9 @@ struct SecondaryButtonStyle: ButtonStyle {
                 .padding(.horizontal, compact ? BL.Space.l : BL.Space.xl)
                 .padding(.vertical, BL.Space.s)
                 .frame(maxWidth: compact ? nil : .infinity, minHeight: tall ? 52 : 44)
-                .background(onPlate ? BL.plateRaised : BL.controlFill, in: Capsule())
+                .background(onPlate ? BL.plateRaised : (outlined ? Color.clear : BL.controlFill), in: Capsule())
                 .overlay {
-                    if contrast == .increased {
+                    if contrast == .increased || outlined {
                         Capsule().strokeBorder(BL.separatorHighContrast, lineWidth: 1)
                     }
                 }

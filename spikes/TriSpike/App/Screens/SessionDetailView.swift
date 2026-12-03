@@ -319,11 +319,10 @@ struct SessionActions: View {
                     engine.workoutPlans(for: session)
                 }
                 row(prominent: watch.state(for: key) != .idle)
-            } else if inBar {
-                row(prominent: true)
             } else {
-                start(prominent: true)
-                if canMarkDone { markDone(compact: false) }
+                // Start takes the width and Mark done sits beside it, so the plate and both ways forward fit
+                // the first screen. They stack when the row is too narrow or the text is very large.
+                row(prominent: true)
             }
         }
     }
