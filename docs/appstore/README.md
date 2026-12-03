@@ -23,12 +23,14 @@ First pass (November 2026): `project.yml` (icon setting, exempt encryption flag,
 
 Second pass (2026-12-01), listed with its checks in audit.md: Send to watch is real, session menu actions work, the listing and policies match the build, the spike harness and launch arguments are Debug only, and both Info.plist files take their version from the build settings.
 
+## Site
+
+`site/` is live at https://trispike-nu.vercel.app (Vercel, personal scope, project trispike), deployed 2026-12-03 from a copy with the support address filled in. To redeploy: copy `site/` out of the repo, replace `[SUPPORT_EMAIL]` in the copy, and run `vercel deploy --prod --scope akshays-projects-550d1f45` there. Never deploy under the Climb Together team.
+
 ## Still needs you
 
-- Host `site/` (privacy and support URLs) and fill the `TODO_SITE_URL` values and `[SUPPORT_EMAIL]`.
-- Name search for TriSpike before creating the App Store Connect record.
-- Pair an Apple Watch to a test phone and check Send to watch end to end before the listing leads with the watch (audit.md blocker 1).
+- Name: on 2026-12-03 no App Store app and no trademark record named TriSpike turned up; the nearest use is a Dublin marketing agency at trispike.com (different business). A formal USPTO search is still worth doing before the record is created, since creation reserves the name.
+- Apple Watch: decided 2026-12-03 that the listing leads with the phone player (subtitle Triathlon plans in plain words) because Send to watch has not run on a real watch. Test it before the listing ever leads with the watch again (audit.md blocker 1).
 - Run the locked screen voice cue test on a phone and decide whether the audio background mode stays (audit.md blocker 2).
-- Decide the theme, then recapture screenshots on a 6.9 inch simulator.
-- Set `TSPrivacyPolicyURL` and `TSSupportURL` in project.yml once the site is live.
+- Theme for screenshots: Voltage (decided 2026-12-03). Capture on a 6.9 inch simulator.
 - Create the App Store Connect record, fill the forms (accounts and sign in are yours), TestFlight, submit.

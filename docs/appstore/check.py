@@ -25,8 +25,12 @@ for f in list(sorted(MD.glob("*.txt"))) + list(sorted((ROOT / "site").glob("*.ht
     for phrase in UNBUILT:
         if phrase in low:
             print(f"FAIL {f.relative_to(ROOT)}: describes a feature the app does not have ('{phrase}')"); bad += 1
-    if RELEASE and ("todo" in low or "[support_email]" in low):
+    # The support address is filled only in the deployed copy of site/, never in this public repo.
+    in_site = f.parent.name == "site"
+    if RELEASE and ("todo" in low or ("[support_email]" in low and not in_site)):
         print(f"FAIL {f.relative_to(ROOT)}: placeholder left in a release run"); bad += 1
+    elif RELEASE and in_site and "[support_email]" in low:
+        print(f"NOTE {f.relative_to(ROOT)}: [SUPPORT_EMAIL] stays here; check the deployed page shows the real address")
 # Buttons that do nothing are an App Completeness rejection (guideline 2.1). Cancel buttons are the one allowed case.
 if APP.is_dir():
     for f in sorted(APP.rglob("*.swift")):
