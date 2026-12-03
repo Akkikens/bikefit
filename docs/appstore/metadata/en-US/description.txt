@@ -1,13 +1,13 @@
-TriSpike builds an honest swim, bike and run plan for your triathlon and puts every session on your wrist. Free, private, no account.
+TriSpike builds an honest swim, bike and run plan for your triathlon and talks you through every session on your phone. Free, private, no account.
 
 PICK A RACE, GET A PLAN
 Choose Sprint, Olympic or Half Iron (70.3), set your race date, then tell TriSpike how many hours a week you have and which days you can train and swim. You get the whole arc in under three minutes: this week in detail, hours per week, and the weeks set aside for checking your fitness. Step through the weeks ahead on the Week tab. Change your race, hours or days at any time and the plan rebuilds. Your finished sessions are kept.
 
-EVERY SESSION ON YOUR APPLE WATCH
-Send sessions to the Workout app on Apple Watch as real structured workouts. Pool swims arrive as sets. Run intervals carry pace range alerts. Bike intervals carry power or heart rate range alerts. Race day opens a swim, bike, run workout with automatic transitions. What your watch can do depends on its model and watchOS version, and TriSpike only offers what your watch supports.
-
-NO WATCH, NO PROBLEM
+FOLLOW EVERY SESSION ON YOUR PHONE
 The phone player counts you in, then shows a big timer, the current and next step, and speaks each change. When you stop, a summary shows what you did. With the screen locked, each step change still reaches you as a notification and the Lock Screen shows a countdown. Use it on the bike trainer, at the pool, or alongside any tracker you wear. Trained without the phone? Mark the session done with one tap, and Today asks about yesterday if you left it open.
+
+APPLE WATCH, IF YOU WEAR ONE
+Send sessions to the Workout app on Apple Watch as real structured workouts. Pool swims arrive as sets. Run intervals carry pace range alerts. Bike intervals carry power or heart rate range alerts. Race day opens a swim, bike, run workout with automatic transitions. What your watch can do depends on its model and watchOS version, and TriSpike only offers what your watch supports.
 
 A PLAN THAT ADJUSTS AND SAYS WHY
 Skip a session and it leaves the week's totals without guilt. Say a week feels too hard and the sessions you have left get easier and shorter, and you can undo it. Every change comes with a plain sentence explaining the reason. The rules are simple and open: the Learn pages on the You tab explain how every range and number is set.
